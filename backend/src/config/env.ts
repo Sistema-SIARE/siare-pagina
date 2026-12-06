@@ -9,6 +9,9 @@ const schema = z.object({
   SUPABASE_ANON_KEY: z.string().trim().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().trim().min(1),
   STORAGE_BUCKET: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).default('recursos'),
+  TIME_ZONE: z.string().default('America/Mazatlan').refine((value) => {
+    try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
+  }),
   FRONTEND_URL: httpUrl.default('http://localhost:4173'),
   CORS_ORIGIN: z.string().default('http://localhost:4173,http://localhost:5152,http://localhost:8081'),
   DATA_DIR: z.string().optional(),
@@ -21,6 +24,7 @@ export interface AppConfig {
   supabaseAnonKey: string;
   supabaseServiceRoleKey: string;
   storageBucket: string;
+  timeZone: string;
   frontendUrl: string;
   corsOrigins: string[];
   dataDir: string;
@@ -42,6 +46,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
     nodeEnv: env.NODE_ENV, port: env.PORT, supabaseUrl: env.SUPABASE_URL.replace(/\/$/, ''),
     supabaseAnonKey: env.SUPABASE_ANON_KEY, supabaseServiceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
     storageBucket: env.STORAGE_BUCKET,
+    timeZone: env.TIME_ZONE,
     frontendUrl: env.FRONTEND_URL.replace(/\/$/, ''), corsOrigins,
     dataDir: resolveDataDir(env.DATA_DIR ?? 'data'),
   };

@@ -16,11 +16,15 @@ import { UsersService } from './services/users.js';
 import { ResourcesService } from './services/resources.js';
 import { createSupabaseStorage } from './services/storage.js';
 import { resourceRoutes } from './routes/resources.js';
+import { AvailabilityService } from './services/availability.js';
+import { ReservationsService } from './services/reservations.js';
+import { reservationRoutes } from './routes/reservations.js';
+import { agenteRoutes } from './routes/agente.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { HttpError } from './utils/http.js';
 import { emailSchema } from './validators/auth.js';
 
-export function createApp(config: AppConfig, service: AuthService, users: UsersService, resources: ResourcesService) {
+export function createApp(config: AppConfig, service: AuthService, users: UsersService, resources: ResourcesService, reservations: ReservationsService) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -34,7 +38,9 @@ export function createApp(config: AppConfig, service: AuthService, users: UsersS
   app.use('/auth', authRoutes(service));
   app.use('/account', accountRoutes(service));
   app.use('/admin', adminRoutes(service, users, resources));
-  app.use(resourceRoutes(resources));
+  app.use(resourceRoutes(resources, reservations.availability));
+  app.use('/reservations', reservationRoutes(service, reservations));
+  app.use('/agente', agenteRoutes(service, reservations));
   app.use((_req, _res, next) => { next(new HttpError(404, 'RUTA_NO_ENCONTRADA', 'La ruta no existe.')); });
   app.use(errorHandler);
   return app;
@@ -52,7 +58,9 @@ async function main(): Promise<void> {
     return;
   }
   const resources = new ResourcesService(store, service, createSupabaseStorage(config));
-  const server = createApp(config, service, new UsersService(store, provider), resources).listen(config.port, '127.0.0.1', () => {
+  const availability = new AvailabilityService(store, resources, config.timeZone);
+  const reservations = new ReservationsService(store, service, availability);
+  const server = createApp(config, service, new UsersService(store, provider), resources, reservations).listen(config.port, '127.0.0.1', () => {
     console.log(`API SIARE: http://127.0.0.1:${config.port}`);
   });
   server.on('error', () => { console.error('No se pudo iniciar la API; revisa el puerto configurado.'); process.exitCode = 1; });

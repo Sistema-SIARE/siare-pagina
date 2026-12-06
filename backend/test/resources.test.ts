@@ -4,23 +4,12 @@ import { mkdir, readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
-import type { AddressInfo } from 'node:net';
-import type { User } from '@supabase/supabase-js';
-import { loadEnv } from '../src/config/env.js';
-import { createSupabaseAuth } from '../src/config/supabase.js';
-import { AuthService } from '../src/services/auth.js';
-import { UsersService } from '../src/services/users.js';
-import { ResourcesService } from '../src/services/resources.js';
 import { createSupabaseStorage, MAX_IMAGE_BYTES, validateImage } from '../src/services/storage.js';
 import type { ImageStorage, ValidatedImage } from '../src/services/storage.js';
-import { createApp } from '../src/index.js';
-import { seed } from '../src/seed.js';
 import { HttpError } from '../src/utils/http.js';
 import { createCategorySchema, createResourceSchema } from '../src/validators/resources.js';
-import { fixture } from './helpers.js';
+import { apiFixture, testApiConfig as config } from './helpers.js';
 
-const config = loadEnv({ NODE_ENV: 'test', SUPABASE_URL: 'https://storage.example.test',
-  SUPABASE_ANON_KEY: 'test-public-key', SUPABASE_SERVICE_ROLE_KEY: 'test-service-key' });
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X9sAAAAASUVORK5CYII=', 'base64');
 const equipment = { nombre: 'Proyector de prueba', descripcion: 'Equipo para exposiciones', tipo: 'equipo',
   id_categoria: 'cat-proyector', ubicacion: 'Almacén', capacidad: 0, cantidad_total: 4 };
@@ -52,46 +41,8 @@ class FakeStorage implements ImageStorage {
 }
 
 async function setup(t: TestContext) {
-  const base = await fixture(t);
-  await seed(base.store);
-  const identities = new Map<string, User>();
-  for (const role of ['administrador', 'usuario', 'agente'] as const) {
-    const identity: User = { id: `auth-${role}`, email: `${role}@institucion.edu`, aud: 'authenticated',
-      app_metadata: { role }, user_metadata: {}, created_at: new Date().toISOString() };
-    identities.set(role, identity);
-    await base.store.mutate('usuarios', (rows) => { rows.push({ id: role, auth_id: identity.id,
-      nombre: 'Ana', apellidos: 'López', correo: identity.email!, matricula: role, telefono: '',
-      tipo_usuario: 'administrativo', rol: role, departamento: 'Sistemas', estado: 'activo', created_at: identity.created_at }); });
-  }
-  const provider = { ...createSupabaseAuth(config, async () => { throw new Error('No debe acceder a la red.'); }),
-    async getUser(token: string) {
-      const identity = identities.get(token);
-      if (!identity) throw new HttpError(401, 'SESION_INVALIDA', 'Sesión inválida.');
-      return structuredClone(identity);
-    },
-  };
-  const auth = new AuthService(base.store, provider);
   const storage = new FakeStorage();
-  const resources = new ResourcesService(base.store, auth, storage);
-  const app = createApp(config, auth, new UsersService(base.store, provider), resources);
-  const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
-    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
-  });
-  t.after(() => new Promise<void>((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve()); server.closeAllConnections();
-  }));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const request = async (path: string, method = 'GET', body?: unknown, token?: string) => {
-    const headers: Record<string, string> = {};
-    if (token) headers.Authorization = `Bearer ${token}`;
-    if (!(body instanceof FormData)) headers['Content-Type'] = 'application/json';
-    const response = await fetch(`${url}${path}`, { method, headers, ...(body === undefined ? {} : {
-      body: body instanceof FormData ? body : JSON.stringify(body),
-    }) });
-    return { status: response.status, body: await response.json() as Record<string, any> };
-  };
-  const actor = await auth.authenticate('administrador');
-  return { ...base, identities, storage, resources, auth, request, actor, url };
+  return { ...await apiFixture(t, { storage }), storage };
 }
 
 function form(buffer = png, type = 'image/png', name = 'imagen.png', field = 'image') {

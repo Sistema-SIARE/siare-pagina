@@ -1,8 +1,9 @@
-# Backend SIARE — pasos 1 a 4
+# Backend SIARE — pasos 1 a 5
 
-Implementados los primeros cuatro pasos de `plan-backend.md`: tipos de dominio, store
+Implementados los primeros cinco pasos de `plan-backend.md`: tipos de dominio, store
 JSON, repositorios, seed, API HTTP, autenticación, permisos por rol, perfil institucional
-y gestión administrativa de usuarios, recursos, categorías e imágenes.
+y gestión administrativa de usuarios, recursos, categorías e imágenes, disponibilidad
+y reservas de espacios.
 El proyecto recibido es una demo HTML/JavaScript/Python; no contiene el backend
 Express ni la base React que los planes dan por existentes.
 
@@ -190,8 +191,8 @@ la categoría y los permisos del administrador se verifican dentro del mutex com
 
 El catálogo público oculta recursos retirados y categorías inactivas. Un recurso en
 mantenimiento permanece visible. El filtro `disponible=true|false` comprueba el estado
-y las existencias actuales; los horarios y la disponibilidad por fecha llegarán en el
-paso 5. No devuelve datos de personas ni solicitudes.
+y las existencias actuales; para horarios y disponibilidad por fecha usar los endpoints
+del paso 5. No devuelve datos de personas ni solicitudes.
 
 ### Configurar Storage y cargar imágenes
 
@@ -220,6 +221,73 @@ Un fallo también de la compensación devuelve `503 COMPENSACION_PENDIENTE`.
 
 Las pruebas de esta fase usan transporte y Storage simulados y archivos en memoria.
 Falta verificar la carga con las claves y el bucket de un proyecto real de Supabase.
+
+## Disponibilidad y reservas de espacios — paso 5
+
+| Método y ruta | Acceso y resultado |
+|---|---|
+| `GET /resources/:id/availability?fecha=YYYY-MM-DD` | Público; franjas de un día, zona horaria y señal de bloqueo completo |
+| `GET /resources/:id/calendar?desde=YYYY-MM-DD&hasta=YYYY-MM-DD` | Público; `{ id_recurso, desde, hasta, zona_horaria, dias: [...] }` para día, semana o mes |
+| `POST /reservations` | Autenticado; crea `{ reservation: ... }` en estado `pendiente` |
+| `GET /reservations/mine` | Autenticado; historial propio en `{ reservations: [...] }` |
+| `GET /reservations/:id` | Dueño, agente o administrador; detalle privado |
+| `POST /reservations/:id/cancel` | Dueño, agente o administrador; cancela una reserva pendiente o aprobada |
+| `GET /agente/reservations?estado=&fecha=&id_recurso=` | Solo agente; filtros combinables e información limitada del solicitante y espacio |
+| `PATCH /agente/reservations/:id/status` | Solo agente; aprobar, rechazar, iniciar o finalizar |
+
+El cuerpo de creación contiene `id_recurso`, `fecha`, `hora_inicio`, `hora_fin`,
+`motivo` (5–300 caracteres) y `asistentes_estimados` (entero no negativo; cero si se
+omite). El usuario se toma de la sesión y no se aceptan campos de usuario, estado o
+revisión proporcionados por el cliente. Los asistentes no pueden superar la capacidad.
+Solicitantes, agentes y administradores pueden crear solicitudes para sí mismos.
+
+Se utiliza el horario de **07:00 a 21:00**, sin cruzar de día, y la zona institucional
+`TIME_ZONE` (por defecto `America/Mazatlan`). La fecha y el inicio no pueden haber
+pasado en esa zona, independientemente de la configuración del servidor. La precisión
+es de minutos. Se acepta cualquier minuto válido; no se obliga a intervalos de 30 minutos.
+
+Las franjas públicas usan `libre`, `en_revision`, `ocupado` y `bloqueado`. Incluyen
+límites cada media hora y los límites exactos de solicitudes con otros minutos. `bloqueado`
+es `true` cuando todo el horario del día está bloqueado. Una reserva pendiente bloquea
+como `en_revision`; una aprobada o en curso bloquea como `ocupado`. También se respetan
+los bloqueos de `bloqueos.json` y el mantenimiento del recurso. Las reservas rechazadas,
+canceladas y finalizadas no ocupan horario. Un espacio retirado devuelve 404.
+
+Los extremos son semiabiertos: una reserva que termina a las 12:00 permite que otra
+empiece a las 12:00. La comprobación de solapes y el guardado ocurren dentro del mismo
+mutex. Un conflicto devuelve `409 CONFLICTO_HORARIO`, con hasta tres alternativas libres
+de igual duración en `error.details.alternativas`, ordenadas por cercanía al inicio pedido.
+Las alternativas se buscan ese día cada 30 minutos y son orientativas: al solicitarlas
+se vuelve a validar su disponibilidad. Si no hay opciones, el arreglo está vacío.
+
+Las transiciones admitidas son:
+
+```text
+pendiente → aprobada → en_curso → finalizada
+pendiente → rechazada (requiere motivo_rechazo de 5–300 caracteres)
+pendiente | aprobada → cancelada
+```
+
+El PATCH recibe `{ "estado": "aprobada" }`, `{ "estado": "en_curso" }`,
+`{ "estado": "finalizada" }` o `{ "estado": "rechazada", "motivo_rechazo": "..." }`.
+Repetir o saltar una transición devuelve `409 TRANSICION_INVALIDA`. La aprobación
+comprueba otra vez espacio, capacidad, horario, bloqueos y solicitante activo, excluyendo
+su propia solicitud pendiente de la comprobación de solapes. Guarda `revisado_por` y
+`revisado_en`. El administrador puede consultar y cancelar solicitudes según el plan,
+pero **no aprobarlas ni acceder a la bandeja operativa del agente**.
+
+Los calendarios admiten hasta **62 días inclusivos** por petición y no exponen motivos,
+identificadores de solicitudes, solicitantes ni revisores. La disponibilidad es de ocupación:
+consultar una fecha histórica no permite crear reservas en el pasado. Los calendarios y
+las respuestas privadas llevan `Cache-Control: no-store`. El historial privado incluye
+nombre y ubicación del recurso y nombre/apellidos/tipo institucional del solicitante;
+no añade correos ni teléfonos. Las solicitudes no se borran físicamente.
+
+Esta fase corresponde a espacios. La disponibilidad y los préstamos de equipos llegarán
+en el paso 6; consultar estos calendarios con un equipo devuelve 400. Se leen los bloqueos
+existentes, sin añadir una ruta de administración de bloqueos que el plan no especifica.
+Los reportes y la auditoría centralizada corresponden al paso 7. La interfaz actual aún
+no está conectada a estas rutas; su calendario visual se hará en la fase de frontend.
 
 ## Contrato de persistencia
 
@@ -264,6 +332,13 @@ También se prueba el catálogo público, los permisos administrativos, la integ
 categorías y recursos ante concurrencia, las restricciones de inventario, la recepción
 multipart, los límites y firmas de archivos, el reemplazo y compensación de imágenes
 y el adaptador de Supabase Storage sin usar credenciales reales.
+
+La fase 5 prueba creación, propiedad, estados, permisos exclusivos del agente,
+cancelación, rechazo, capacidad, calendario anónimo, bloques, extremos contiguos,
+alternativas libres, solicitudes simultáneas, zona horaria, límites de rango y persistencia
+tras reinicio. También simula fallos de disco para comprobar que no se publiquen reservas
+ni aprobaciones que no se guardaron. Estas pruebas usan Auth simulado y JSON temporal;
+la conexión y las cuentas reales de Supabase siguen pendientes de configuración.
 
 Desde la raíz del repositorio, `python -m unittest test_server.py` comprueba que la
 demo no exponga los archivos privados y que los recursos públicos sigan funcionando.
