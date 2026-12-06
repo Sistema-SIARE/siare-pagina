@@ -1,0 +1,20 @@
+SIARE - PAGINA WEB (DEMO)
+
+Para ver la pagina:
+
+1. Haz doble clic en "iniciar.bat".
+2. El navegador se abrira solo en http://127.0.0.1:4173
+3. Para detenerla, cierra la ventana negra.
+
+Tambien puedes abrir una terminal en esta carpeta y ejecutar:
+    python server.py
+
+No usa base de datos ni internet. Los datos de prueba se guardan
+en el navegador (LocalStorage) y se pierden si borras los datos del sitio.
+
+Cuentas de prueba:
+    admin@apartados.local    / Admin123!
+    docente@apartados.local  / Docente123!
+    alumno@apartados.local   / Alumno123!
+
+Tambien puedes entrar como visitante.
