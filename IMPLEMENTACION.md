@@ -7,8 +7,8 @@ existentes se crearán cuando corresponda a su fase.
 
 ## Backend
 
-1. Store JSON, tipos, repositorios y seed: implementado; pendiente de autorización para avanzar.
-2. Roles, guards y autenticación/perfil: pendiente.
+1. Store JSON, tipos, repositorios y seed: completado, commit `296711c`.
+2. Roles, guards y autenticación/perfil: implementado con autorización del usuario; pendiente de autorización para avanzar al paso 3.
 3. Usuarios institucionales: pendiente.
 4. Recursos, categorías e imágenes: pendiente.
 5. Disponibilidad y reservas de espacios: pendiente.

@@ -1,0 +1,45 @@
+import { z } from 'zod';
+import { resolveDataDir } from './paths.js';
+
+const httpUrl = z.url().refine((value) => ['http:', 'https:'].includes(new URL(value).protocol));
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4001),
+  SUPABASE_URL: httpUrl,
+  SUPABASE_ANON_KEY: z.string().trim().min(1),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().trim().min(1),
+  FRONTEND_URL: httpUrl.default('http://localhost:4173'),
+  CORS_ORIGIN: z.string().default('http://localhost:4173,http://localhost:5152,http://localhost:8081'),
+  DATA_DIR: z.string().optional(),
+});
+
+export interface AppConfig {
+  nodeEnv: 'development' | 'test' | 'production';
+  port: number;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  supabaseServiceRoleKey: string;
+  frontendUrl: string;
+  corsOrigins: string[];
+  dataDir: string;
+}
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
+  const parsed = schema.safeParse(source);
+  if (!parsed.success) {
+    const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))];
+    throw new Error(`Configuración incompleta o inválida: ${fields.join(', ')}. Revisa backend/.env.`);
+  }
+  const env = parsed.data;
+  const corsOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean);
+  if (!corsOrigins.length || corsOrigins.some((origin) => {
+    try { return new URL(origin).origin !== origin || !httpUrl.safeParse(origin).success; }
+    catch { return true; }
+  })) throw new Error('CORS_ORIGIN debe contener orígenes HTTP completos separados por comas, sin comodines.');
+  return {
+    nodeEnv: env.NODE_ENV, port: env.PORT, supabaseUrl: env.SUPABASE_URL.replace(/\/$/, ''),
+    supabaseAnonKey: env.SUPABASE_ANON_KEY, supabaseServiceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+    frontendUrl: env.FRONTEND_URL.replace(/\/$/, ''), corsOrigins,
+    dataDir: resolveDataDir(env.DATA_DIR ?? 'data'),
+  };
+}
