@@ -16,6 +16,8 @@ import type { RegisterInput } from '../src/validators/auth.js';
 import { registerSchema } from '../src/validators/auth.js';
 import { AuthService, resolveRole } from '../src/services/auth.js';
 import { UsersService } from '../src/services/users.js';
+import { ResourcesService } from '../src/services/resources.js';
+import { createSupabaseStorage } from '../src/services/storage.js';
 import { createApp } from '../src/index.js';
 import { requireAuth } from '../src/middleware/auth.js';
 import { requireRole } from '../src/middleware/requireRole.js';
@@ -116,7 +118,9 @@ async function setup(t: TestContext) {
   const provider = new FakeAuth();
   const service = new AuthService(base.store, provider);
   const users = new UsersService(base.store, provider);
-  const request = await listen(t, createApp(config, service, users));
+  const resources = new ResourcesService(base.store, service, createSupabaseStorage(config,
+    async () => { throw new Error('Esta prueba no debe llamar a Storage.'); }));
+  const request = await listen(t, createApp(config, service, users, resources));
   return { ...base, provider, service, users, request };
 }
 

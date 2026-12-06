@@ -1,8 +1,17 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { HttpError } from '../utils/http.js';
+import { MulterError } from 'multer';
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof MulterError) {
+    const tooLarge = error.code === 'LIMIT_FILE_SIZE';
+    res.status(tooLarge ? 413 : 400).json({ error: {
+      code: tooLarge ? 'IMAGEN_DEMASIADO_GRANDE' : 'ARCHIVO_INVALIDO',
+      message: tooLarge ? 'La imagen no debe superar 5 MB.' : 'Adjunta un solo archivo en el campo image, sin campos adicionales.', details: {},
+    } });
+    return;
+  }
   if (error instanceof HttpError) {
     res.status(error.status).json({ error: { code: error.code, message: error.message, details: error.details } });
     return;

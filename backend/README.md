@@ -1,8 +1,8 @@
-# Backend SIARE — pasos 1, 2 y 3
+# Backend SIARE — pasos 1 a 4
 
-Implementados los primeros tres pasos de `plan-backend.md`: tipos de dominio, store
+Implementados los primeros cuatro pasos de `plan-backend.md`: tipos de dominio, store
 JSON, repositorios, seed, API HTTP, autenticación, permisos por rol, perfil institucional
-y gestión administrativa de usuarios.
+y gestión administrativa de usuarios, recursos, categorías e imágenes.
 El proyecto recibido es una demo HTML/JavaScript/Python; no contiene el backend
 Express ni la base React que los planes dan por existentes.
 
@@ -148,6 +148,79 @@ fallo también de esa compensación, se devuelve `503 COMPENSACION_PENDIENTE` pa
 revisar la cuenta en Auth. Auth y JSON no forman una transacción distribuida: un corte
 abrupto del proceso entre ambos requiere revisar su consistencia al recuperarlo.
 
+## Catálogo e imágenes — paso 4
+
+| Método y ruta | Acceso y resultado |
+|---|---|
+| `GET /resources?tipo=&categoria=&q=&disponible=` | Público; `{ resources: [...] }`, filtros combinables |
+| `GET /resources/:id` | Público; `{ resource: ... }`, o 404 si está retirado |
+| `GET /categories` | Público; categorías activas para los filtros del catálogo |
+| `GET /admin/resources` | Administrador; incluye recursos retirados y acepta los mismos filtros |
+| `POST /admin/resources` | Administrador; crea recurso e inventario inicial |
+| `PUT /admin/resources/:id` | Administrador; actualiza datos del catálogo |
+| `DELETE /admin/resources/:id` | Administrador; baja lógica conservando las relaciones y la imagen |
+| `POST /admin/resources/:id/image` | Administrador; recibe una imagen y devuelve el recurso actualizado |
+| `GET /admin/categories` | Administrador; incluye categorías retiradas |
+| `POST /admin/categories` | Administrador; crea una categoría |
+| `PUT /admin/categories/:id` | Administrador; actualiza una categoría |
+| `DELETE /admin/categories/:id` | Administrador; retira una categoría |
+
+Los cuerpos de categoría usan `nombre`, `tipo` (`espacio` o `equipo`) y `activo`
+opcional. No se permiten nombres duplicados dentro del mismo tipo, sin distinguir
+acentos ni mayúsculas. Una categoría con recursos activos no puede retirarse; su
+tipo no puede cambiar mientras tenga recursos asociados, incluso históricos.
+
+El alta de recurso recibe `nombre`, `descripcion`, `tipo`, `id_categoria`, `ubicacion`,
+`capacidad`, `cantidad_total`, `estado` y `activo`. Por defecto: descripción vacía,
+capacidad cero, cantidad uno, estado `disponible` y activo `true`. Los espacios siempre
+tienen cantidad total uno. La cantidad disponible se inicializa con la cantidad total.
+Se exige una categoría activa del mismo tipo.
+
+El `PUT` recibe los datos descriptivos completos (`nombre`, `descripcion`, `tipo`,
+`id_categoria`, `ubicacion`, `capacidad`); `estado` y `activo` son opcionales y se conservan
+si se omiten. No permite cambiar el tipo de un recurso existente ni enviar identificadores,
+fechas, `imagen_url`, `cantidad_total` o `cantidad_disponible`. Los cambios posteriores
+de inventario corresponden al agente en el paso 6, conforme a RNF-06.
+
+La baja establece `activo: false` y `estado: inactivo`; no elimina el registro. Para
+reactivarlo, enviar el `PUT` con sus datos y `activo: true`, `estado: disponible`.
+No se retiran recursos con reservas o préstamos pendientes/activos, ni se reduce la
+capacidad de un espacio por debajo de sus reservas vigentes. Estas comprobaciones,
+la categoría y los permisos del administrador se verifican dentro del mutex común.
+
+El catálogo público oculta recursos retirados y categorías inactivas. Un recurso en
+mantenimiento permanece visible. El filtro `disponible=true|false` comprueba el estado
+y las existencias actuales; los horarios y la disponibilidad por fecha llegarán en el
+paso 5. No devuelve datos de personas ni solicitudes.
+
+### Configurar Storage y cargar imágenes
+
+Crear en Supabase Storage un bucket **público** llamado `recursos`, o configurar
+`STORAGE_BUCKET` con otro nombre. Permitir PNG, JPEG y WebP y un tamaño máximo de
+5 MB en la configuración del bucket. La API usa la service key del servidor para
+escribir. No se crean carpetas locales de imágenes ni se añaden assets de muestra.
+El bucket debe ser público para utilizar las URLs de
+[getPublicUrl](https://supabase.com/docs/reference/javascript/file-buckets-getpublicurl).
+
+Enviar `multipart/form-data` con **un solo archivo en el campo `image`**, sin campos
+adicionales. El navegador debe generar el `Content-Type` y su boundary al usar FormData.
+El backend comprueba permisos antes de recibir el archivo, limita su tamaño a 5 MB y
+verifica la firma binaria de PNG, JPEG o WebP y su coincidencia con el MIME declarado.
+No acepta SVG. Esta verificación no decodifica ni recomprime la imagen. El nombre original
+se descarta: Storage recibe una ruta `id-recurso/uuid.ext` generada por el servidor.
+
+El archivo se recibe en memoria con
+[Multer](https://expressjs.com/en/resources/middleware/multer/); no se guarda en disco.
+La URL nueva solo se publica en JSON después de completar la subida. Si falla el
+guardado, se intenta eliminar el archivo recién subido sin tocar la imagen anterior.
+Al reemplazar una imagen se elimina la anterior únicamente si su URL pertenece al
+mismo bucket, servidor y recurso. Si esa limpieza posterior falla, se mantiene la
+imagen nueva y se registra un aviso del servidor para revisar archivos huérfanos.
+Un fallo también de la compensación devuelve `503 COMPENSACION_PENDIENTE`.
+
+Las pruebas de esta fase usan transporte y Storage simulados y archivos en memoria.
+Falta verificar la carga con las claves y el bucket de un proyecto real de Supabase.
+
 ## Contrato de persistencia
 
 - `JsonStore.open()` carga y valida las siete colecciones; crea las que faltan.
@@ -186,6 +259,11 @@ no comparta sesiones. Los tests no necesitan credenciales ni red externa y usan
 carpetas temporales que se eliminan al terminar. Se ejecutaron con Node 24.13.1;
 el código y los tipos apuntan a Node 22. No se ha probado una conexión real con Supabase:
 falta configurar el proyecto y verificar sus correos y cuentas reales.
+
+También se prueba el catálogo público, los permisos administrativos, la integridad de
+categorías y recursos ante concurrencia, las restricciones de inventario, la recepción
+multipart, los límites y firmas de archivos, el reemplazo y compensación de imágenes
+y el adaptador de Supabase Storage sin usar credenciales reales.
 
 Desde la raíz del repositorio, `python -m unittest test_server.py` comprueba que la
 demo no exponga los archivos privados y que los recursos públicos sigan funcionando.

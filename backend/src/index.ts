@@ -13,24 +13,28 @@ import { authRoutes } from './routes/auth.js';
 import { accountRoutes } from './routes/account.js';
 import { adminRoutes } from './routes/admin.js';
 import { UsersService } from './services/users.js';
+import { ResourcesService } from './services/resources.js';
+import { createSupabaseStorage } from './services/storage.js';
+import { resourceRoutes } from './routes/resources.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { HttpError } from './utils/http.js';
 import { emailSchema } from './validators/auth.js';
 
-export function createApp(config: AppConfig, service: AuthService, users: UsersService) {
+export function createApp(config: AppConfig, service: AuthService, users: UsersService, resources: ResourcesService) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({ origin(origin, callback) {
     if (!origin || config.corsOrigins.includes(origin)) callback(null, true);
     else callback(new HttpError(403, 'ORIGEN_NO_PERMITIDO', 'Origen no permitido.'));
-  }, methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization'] }));
+  }, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization'] }));
   if (config.nodeEnv !== 'test') app.use(morgan(':method :status :response-time ms'));
   app.use(express.json({ limit: '16kb' }));
   app.get('/health', (_req, res) => { res.json({ status: 'ok' }); });
   app.use('/auth', authRoutes(service));
   app.use('/account', accountRoutes(service));
-  app.use('/admin', adminRoutes(service, users));
+  app.use('/admin', adminRoutes(service, users, resources));
+  app.use(resourceRoutes(resources));
   app.use((_req, _res, next) => { next(new HttpError(404, 'RUTA_NO_ENCONTRADA', 'La ruta no existe.')); });
   app.use(errorHandler);
   return app;
@@ -47,7 +51,8 @@ async function main(): Promise<void> {
     console.log('Primer administrador configurado en Auth y en el perfil local.');
     return;
   }
-  const server = createApp(config, service, new UsersService(store, provider)).listen(config.port, '127.0.0.1', () => {
+  const resources = new ResourcesService(store, service, createSupabaseStorage(config));
+  const server = createApp(config, service, new UsersService(store, provider), resources).listen(config.port, '127.0.0.1', () => {
     console.log(`API SIARE: http://127.0.0.1:${config.port}`);
   });
   server.on('error', () => { console.error('No se pudo iniciar la API; revisa el puerto configurado.'); process.exitCode = 1; });

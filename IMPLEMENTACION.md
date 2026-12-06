@@ -9,8 +9,8 @@ existentes se crearán cuando corresponda a su fase.
 
 1. Store JSON, tipos, repositorios y seed: completado, commit `296711c`.
 2. Roles, guards y autenticación/perfil: completado, commit `7c9dbf4`.
-3. Usuarios institucionales: implementado con autorización del usuario; pendiente de autorización para avanzar al paso 4.
-4. Recursos, categorías e imágenes: pendiente.
+3. Usuarios institucionales: completado, commit `3a8f5cd`.
+4. Recursos, categorías e imágenes: implementado con autorización del usuario; pendiente de autorización para avanzar al paso 5.
 5. Disponibilidad y reservas de espacios: pendiente.
 6. Préstamos, inventario y devoluciones: pendiente.
 7. Reportes y auditoría: pendiente.
