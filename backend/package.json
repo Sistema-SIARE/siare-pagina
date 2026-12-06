@@ -1,0 +1,24 @@
+{
+  "name": "siare-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend de SIARE con persistencia local en JSON",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "seed": "npm run build && node --env-file-if-exists=.env dist/src/seed.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.5.4"
+  }
+}

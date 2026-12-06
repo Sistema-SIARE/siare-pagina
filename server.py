@@ -9,6 +9,21 @@ from pathlib import Path
 
 
 class StaticHandler(SimpleHTTPRequestHandler):
+    def send_head(self):
+        # El backend comparte repositorio con la demo, pero sus datos no son públicos.
+        root = Path(self.directory).resolve()
+        try:
+            relative = Path(self.translate_path(self.path)).resolve().relative_to(root)
+        except (ValueError, OSError):
+            self.send_error(404)
+            return None
+        if (relative.parts and relative.parts[0].lower() == 'backend') or any(
+            part.startswith('.') for part in relative.parts
+        ):
+            self.send_error(404)
+            return None
+        return super().send_head()
+
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()

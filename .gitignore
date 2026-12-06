@@ -2,3 +2,10 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+node_modules/
+backend/dist/
+backend/data/*.json
+backend/data/.*.tmp
+backend/.env
+backend/.env.*
+!backend/.env.example
