@@ -2,8 +2,14 @@ import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { HttpError } from '../utils/http.js';
 import { MulterError } from 'multer';
+import { StoreRecoveryError } from '../data/store.js';
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof StoreRecoveryError) {
+    res.status(503).json({ error: { code: 'PERSISTENCIA_NO_DISPONIBLE',
+      message: 'La persistencia necesita recuperación. Revisa los archivos y reinicia la API.', details: {} } });
+    return;
+  }
   if (error instanceof MulterError) {
     const tooLarge = error.code === 'LIMIT_FILE_SIZE';
     res.status(tooLarge ? 413 : 400).json({ error: {

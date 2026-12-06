@@ -19,6 +19,8 @@ import { UsersService } from '../src/services/users.js';
 import { ResourcesService } from '../src/services/resources.js';
 import { AvailabilityService } from '../src/services/availability.js';
 import { ReservationsService } from '../src/services/reservations.js';
+import { InventoryService } from '../src/services/inventory.js';
+import { LoansService } from '../src/services/loans.js';
 import { createSupabaseStorage } from '../src/services/storage.js';
 import { createApp } from '../src/index.js';
 import { requireAuth } from '../src/middleware/auth.js';
@@ -123,7 +125,9 @@ async function setup(t: TestContext) {
   const resources = new ResourcesService(base.store, service, createSupabaseStorage(config,
     async () => { throw new Error('Esta prueba no debe llamar a Storage.'); }));
   const availability = new AvailabilityService(base.store, resources, config.timeZone);
-  const request = await listen(t, createApp(config, service, users, resources, new ReservationsService(base.store, service, availability)));
+  const inventory = new InventoryService(base.store, service, resources);
+  const request = await listen(t, createApp(config, service, users, resources, new ReservationsService(base.store, service, availability),
+    new LoansService(base.store, service, inventory)));
   return { ...base, provider, service, users, request };
 }
 

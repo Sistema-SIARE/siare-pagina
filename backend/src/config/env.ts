@@ -12,6 +12,7 @@ const schema = z.object({
   TIME_ZONE: z.string().default('America/Mazatlan').refine((value) => {
     try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
   }),
+  RETURN_DAMAGED_TO_AVAILABLE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   FRONTEND_URL: httpUrl.default('http://localhost:4173'),
   CORS_ORIGIN: z.string().default('http://localhost:4173,http://localhost:5152,http://localhost:8081'),
   DATA_DIR: z.string().optional(),
@@ -25,6 +26,7 @@ export interface AppConfig {
   supabaseServiceRoleKey: string;
   storageBucket: string;
   timeZone: string;
+  returnDamagedToAvailable: boolean;
   frontendUrl: string;
   corsOrigins: string[];
   dataDir: string;
@@ -47,6 +49,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
     supabaseAnonKey: env.SUPABASE_ANON_KEY, supabaseServiceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
     storageBucket: env.STORAGE_BUCKET,
     timeZone: env.TIME_ZONE,
+    returnDamagedToAvailable: env.RETURN_DAMAGED_TO_AVAILABLE,
     frontendUrl: env.FRONTEND_URL.replace(/\/$/, ''), corsOrigins,
     dataDir: resolveDataDir(env.DATA_DIR ?? 'data'),
   };

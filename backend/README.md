@@ -1,9 +1,9 @@
-# Backend SIARE — pasos 1 a 5
+# Backend SIARE — pasos 1 a 6
 
-Implementados los primeros cinco pasos de `plan-backend.md`: tipos de dominio, store
+Implementados los primeros seis pasos de `plan-backend.md`: tipos de dominio, store
 JSON, repositorios, seed, API HTTP, autenticación, permisos por rol, perfil institucional
 y gestión administrativa de usuarios, recursos, categorías e imágenes, disponibilidad
-y reservas de espacios.
+y reservas de espacios, préstamos de equipos, inventario y devoluciones.
 El proyecto recibido es una demo HTML/JavaScript/Python; no contiene el backend
 Express ni la base React que los planes dan por existentes.
 
@@ -283,11 +283,98 @@ las respuestas privadas llevan `Cache-Control: no-store`. El historial privado i
 nombre y ubicación del recurso y nombre/apellidos/tipo institucional del solicitante;
 no añade correos ni teléfonos. Las solicitudes no se borran físicamente.
 
-Esta fase corresponde a espacios. La disponibilidad y los préstamos de equipos llegarán
-en el paso 6; consultar estos calendarios con un equipo devuelve 400. Se leen los bloqueos
+Esta fase corresponde a espacios. Los equipos utilizan la disponibilidad del paso 6;
+consultar calendarios por franjas con un equipo devuelve 400. Se leen los bloqueos
 existentes, sin añadir una ruta de administración de bloqueos que el plan no especifica.
 Los reportes y la auditoría centralizada corresponden al paso 7. La interfaz actual aún
 no está conectada a estas rutas; su calendario visual se hará en la fase de frontend.
+
+## Préstamos, inventario y devoluciones — paso 6
+
+| Método y ruta | Acceso y resultado |
+|---|---|
+| `POST /loans` | Autenticado; crea solicitud pendiente sin descontar existencias |
+| `GET /loans/mine` | Historial propio en `{ loans: [...] }` |
+| `GET /loans/:id` | Dueño, agente o administrador; detalle privado |
+| `POST /loans/:id/cancel` | Solo el dueño y solo mientras esté pendiente |
+| `GET /agente/loans?estado=` | Solo agente; bandeja operativa |
+| `PATCH /agente/loans/:id/authorize` | Solo agente; registra receptor, valida disponibilidad y descuenta todos los ítems |
+| `PATCH /agente/loans/:id/reject` | Solo agente; rechaza una solicitud pendiente con motivo |
+| `PATCH /agente/loans/:id/deliver` | Solo agente; registra la entrega de un préstamo autorizado |
+| `PATCH /agente/loans/:id/cancel` | Solo agente; cancela un autorizado sin entregar y reintegra sus unidades |
+| `PATCH /agente/loans/:id/return` | Solo agente; recibe un entregado y registra su devolución |
+| `GET /agente/inventory` | Solo agente; equipos, existencias, unidades comprometidas y fuera de servicio |
+| `PATCH /agente/inventory/:id` | Solo agente; ajuste de total, disponible y/o estado |
+| `GET /resources/:id/availability` | Público; resumen de existencias de un equipo |
+| `GET /resources/:id/availability?desde=...&hasta=...` | Público; además calcula cantidad proyectada para el intervalo |
+
+Se añaden las rutas `deliver` y cancelación del agente para completar las transiciones
+`autorizado → entregado` y `autorizado → cancelado` que aparecen en el plan pero no
+tenían un endpoint asignado. El administrador no hereda operaciones del agente.
+Las respuestas privadas usan `{ loan: ... }`, `{ loans: [...] }`, `{ inventory: [...] }`
+o `{ resource: ... }` y no se guardan en caché.
+
+### Solicitar, autorizar y entregar
+
+El POST recibe `motivo` (5–300 caracteres), `fecha_salida`, `fecha_devolucion_esperada`
+y `items: [{ id_recurso, cantidad }]`. Acepta de 1 a 50 recursos diferentes, cantidades
+enteras positivas y equipos activos de una categoría activa. Rechaza espacios, duplicados,
+campos de usuario/estado falsificados, equipos en mantenimiento y falta de capacidad.
+Cada usuario puede solicitar para sí mismo, independientemente de su rol.
+
+Las fechas de equipos son **instantes ISO con Z u offset**, no horas sin zona. La salida
+no puede estar en un minuto pasado, la devolución esperada debe ser posterior a la salida
+y futura. Las fechas se guardan normalizadas en UTC. Esta precisión de minutos permite
+capturar la salida en el minuto actual sin que la latencia de la petición la vuelva inválida.
+
+Las pendientes ocupan disponibilidad proyectada pero no descuentan `cantidad_disponible`.
+El cálculo utiliza el **máximo de unidades simultáneas** del intervalo, respetando extremos
+contiguos. Reconstruye el cupo utilizable sumando a las existencias libres las unidades ya
+descontadas por autorizados/entregados. Esto evita el doble descuento del pseudocódigo
+del plan y evita sumar solicitudes cuyos horarios no coinciden entre sí. Los vencidos sin
+devolver siguen ocupando sus unidades hasta devolverlos o cancelar un autorizado sin entregar.
+
+El PATCH de autorización exige `receptor_nombre`, `receptor_matricula`, `receptor_correo`,
+`fecha_salida` y `fecha_devolucion_esperada`. Vuelve a revisar permisos, solicitante activo,
+intervalo y disponibilidad excluyendo la propia solicitud. También exige unidades físicas
+libres **en ese momento**, por lo que una reserva futura proyectada puede necesitar esperar
+una devolución antes de autorizarse. Registra `id_agente` desde la sesión.
+
+La entrega exige estado `autorizado`, que la salida ya haya llegado, solicitante activo y
+equipos disponibles para uso. No vuelve a descontar inventario. El rechazo usa
+`{ "motivo_rechazo": "..." }` con 5–300 caracteres. Las cancelaciones o rechazos pendientes
+liberan el intervalo sin alterar existencias; cancelar un autorizado reintegra una sola vez.
+
+### Devolver y ajustar inventario
+
+La devolución exige `condicion_devolucion: buena | regular | danada`, acepta
+`observaciones_devolucion` y una `fecha_devolucion_real` opcional; por defecto usa el reloj
+del servidor. Solo admite préstamos entregados y fechas entre la entrega y el momento
+actual. Repetir una devolución devuelve 409, incluso entre peticiones simultáneas.
+
+Una devolución buena o regular reintegra todas sus unidades. Con daño se exige una
+descripción de al menos cinco caracteres y todos los equipos de ese préstamo pasan a
+`mantenimiento`. Por defecto **no** se reintegran sus unidades (`RETURN_DAMAGED_TO_AVAILABLE=false`).
+Si se configura `true`, se reintegra el número de unidades, pero los equipos siguen en
+mantenimiento hasta que el agente registre su reparación. La condición aplica a todos
+los ítems del préstamo, conforme al campo único previsto en el plan.
+
+El ajuste recibe uno o más de `cantidad_total`, `cantidad_disponible`, `estado`. Exige
+`0 <= disponible <= total` y que unidades disponibles más autorizadas/entregadas no
+superen el total. También impide reducir el cupo por debajo de solicitudes pendientes
+simultáneas. No permite modificar espacios ni el flag administrativo `activo` del catálogo.
+Un equipo reparado se recupera ajustando su cantidad disponible y estado de forma explícita.
+
+El resumen público no expone solicitantes, receptores ni motivos: devuelve total, disponible,
+número de préstamos activos, unidades comprometidas y estado. Con `desde` y `hasta` juntos
+añade `cantidad_proyectada`; esos parámetros deben ser instantes ISO. El parámetro `fecha`
+corresponde a los espacios. La proyección usa los compromisos actualmente registrados,
+no pretende reconstruir un historial de existencias pasadas.
+
+Las autorizaciones, entregas, cancelaciones autorizadas, devoluciones y ajustes registran
+auditoría de movimientos sin incluir contraseñas, tokens ni correos. Los reportes y la
+auditoría general de las otras operaciones se completarán en el paso 7. Estas rutas aún
+no están conectadas a la interfaz de la demo.
 
 ## Contrato de persistencia
 
@@ -306,11 +393,29 @@ no está conectada a estas rutas; su calendario visual se hará en la fase de fr
   de liberar el mutex; no debe iniciar otra mutación del mismo store.
 - Los repositorios exponen lectura, búsqueda, inserción, actualización y mutaciones
   bajo el mismo mutex. Los identificadores no pueden duplicarse ni cambiarse.
+- `transaction([...colecciones], callback)` valida todos los borradores y coordina
+  préstamos, recursos y auditoría bajo ese mismo mutex. Las colecciones se publican
+  juntas en caché únicamente tras confirmar el guardado.
+
+Las transacciones utilizan temporalmente `data/.transaction.json`: es un **diario de
+recuperación**, no una caché ni una base de datos. Guarda snapshots anteriores y nuevos.
+Mientras tiene estado `prepared`, un reinicio restaura los anteriores; con `committed`,
+completa los nuevos. Al terminar se elimina automáticamente. Si queda pendiente su limpieza,
+no se permite otra escritura hasta eliminarlo, para no recuperar después un snapshot antiguo.
+Los temporales y el diario están fuera de Git y del directorio público servido por la demo.
+
+Si falla una escritura entre archivos, se intenta restaurar todo antes de liberar el mutex.
+Si también falla esa restauración, se bloquean lecturas y escrituras con
+`503 PERSISTENCIA_NO_DISPONIBLE` hasta reparar el problema del disco y reiniciar la API.
+El arranque recupera el diario **antes de cargar las colecciones en caché**. Un diario
+corrupto o inválido impide iniciar y se conserva para revisión: no borrarlo para forzar
+el arranque. La recuperación cubre interrupciones del proceso; no equivale a una garantía
+contra fallos físicos del disco o pérdida de energía del sistema de archivos.
 
 Usar **un solo proceso escritor por carpeta**. Detener la futura API antes de ejecutar
 el seed en su misma carpeta de datos. No llamar a otra mutación con `await` desde un
-callback de mutación. La escritura atómica cubre **una colección**; las operaciones
-coordinadas de préstamos/inventario se resolverán al implementar el paso 6.
+callback de mutación o transacción. `mutate` cubre una colección; `transaction` coordina
+varias con recuperación. El diario JSON no coordina servicios externos como Supabase Auth.
 El frontend debe servirse con `server.py`, que bloquea `/backend/` y archivos ocultos,
 o con un servidor cuyo directorio público excluya el backend.
 
@@ -339,6 +444,12 @@ alternativas libres, solicitudes simultáneas, zona horaria, límites de rango y
 tras reinicio. También simula fallos de disco para comprobar que no se publiquen reservas
 ni aprobaciones que no se guardaron. Estas pruebas usan Auth simulado y JSON temporal;
 la conexión y las cuentas reales de Supabase siguen pendientes de configuración.
+
+La fase 6 prueba préstamos con varios equipos, disponibilidad por concurrencia máxima,
+autorizaciones simultáneas, protección de inventario, entrega, cancelación, daño y
+devoluciones simultáneas sin doble reintegro. Incluye errores reales de disco y escenarios
+de diario preparado/confirmado para verificar que, al reiniciar, se restaure el préstamo,
+el inventario y la auditoría coherentes. No necesita SQL ni nuevas dependencias.
 
 Desde la raíz del repositorio, `python -m unittest test_server.py` comprueba que la
 demo no exponga los archivos privados y que los recursos públicos sigan funcionando.

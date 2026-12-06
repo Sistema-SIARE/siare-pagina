@@ -3,7 +3,7 @@ import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/pro
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
-import { JsonStore, StoreError } from '../src/data/store.js';
+import { JsonStore, StoreError, StoreRecoveryError } from '../src/data/store.js';
 import { categoriasRepository } from '../src/repositories/categorias.js';
 import { prestamosRepository } from '../src/repositories/prestamos.js';
 import { seed } from '../src/seed.js';
@@ -148,4 +148,88 @@ test('los temporales incompletos no sustituyen a la colección válida al reinic
   await writeFile(temporary, '[{"id":');
   assert.equal((await JsonStore.open(directory)).read('categorias')[0]?.id, 'sala');
   await unlink(temporary);
+});
+
+test('una transacción publica y conserva todas las colecciones y elimina su diario', async (t) => {
+  const { directory, store } = await fixture(t);
+  await seed(store);
+  await store.transaction(['recursos', 'categorias'], (draft) => {
+    draft.recursos[0]!.nombre = 'Auditorio nuevo';
+    draft.categorias[0]!.nombre = 'Categoría nueva';
+    assert.notEqual(store.read('recursos')[0]!.nombre, 'Auditorio nuevo');
+  });
+  const reopened = await JsonStore.open(directory);
+  assert.equal(reopened.read('recursos')[0]?.nombre, 'Auditorio nuevo');
+  assert.equal(reopened.read('categorias')[0]?.nombre, 'Categoría nueva');
+  assert.ok(!(await readdir(directory)).some((name) => name === '.transaction.json' || name.endsWith('.tmp')));
+});
+
+test('fallos del callback o de validación no guardan ninguna parte de una transacción', async (t) => {
+  const { directory, store } = await fixture(t);
+  await seed(store);
+  const before = await readFile(join(directory, 'categorias.json'), 'utf8');
+  await assert.rejects(store.transaction(['recursos', 'categorias'], (draft) => {
+    draft.categorias[0]!.nombre = 'No guardar';
+    draft.recursos[0]!.cantidad_disponible = 99;
+  }), /no cumple su esquema/);
+  await assert.rejects(store.transaction(['categorias'], (draft) => {
+    draft.categorias[0]!.nombre = 'Tampoco guardar';
+    throw new Error('Abortar');
+  }), /Abortar/);
+  assert.equal(await readFile(join(directory, 'categorias.json'), 'utf8'), before);
+  assert.notEqual(store.read('categorias')[0]!.nombre, 'No guardar');
+  assert.ok(!(await readdir(directory)).includes('.transaction.json'));
+});
+
+for (const state of ['prepared', 'committed'] as const) {
+  test(`recuperación ${state}: resuelve una escritura interrumpida entre colecciones antes de cargar caché`, async (t) => {
+    const { directory, store } = await fixture(t);
+    await seed(store);
+    const before = { recursos: structuredClone(store.read('recursos')), categorias: structuredClone(store.read('categorias')) };
+    const after = JSON.parse(JSON.stringify(before)) as { recursos: { nombre: string }[]; categorias: { nombre: string }[] };
+    after.recursos[0]!.nombre = 'Nombre confirmado';
+    after.categorias[0]!.nombre = 'Categoría confirmada';
+    await writeFile(join(directory, 'recursos.json'), JSON.stringify(after.recursos));
+    // Categorías conserva before: representa el proceso interrumpido entre renames.
+    await writeFile(join(directory, '.transaction.json'), JSON.stringify({ version: 1, state, before, after }));
+    const recovered = await JsonStore.open(directory);
+    assert.equal(recovered.read('recursos')[0]?.nombre, state === 'prepared' ? before.recursos[0]!.nombre : after.recursos[0]!.nombre);
+    assert.equal(recovered.read('categorias')[0]?.nombre, state === 'prepared' ? before.categorias[0]!.nombre : after.categorias[0]!.nombre);
+    assert.ok(!(await readdir(directory)).includes('.transaction.json'));
+    await recovered.mutate('categorias', (rows) => { rows[0]!.nombre = 'Edición posterior'; });
+    assert.equal((await JsonStore.open(directory)).read('categorias')[0]?.nombre, 'Edición posterior');
+  });
+}
+
+test('un diario inválido no se aplica ni se elimina silenciosamente', async (t) => {
+  const { directory, store } = await fixture(t);
+  await seed(store);
+  const original = await readFile(join(directory, 'recursos.json'), 'utf8');
+  await writeFile(join(directory, '.transaction.json'), JSON.stringify({ version: 1, state: 'committed',
+    before: { recursos: store.read('recursos'), categorias: store.read('categorias') },
+    after: { recursos: store.read('recursos'), categorias: [{ id: 'inválido' }] } }));
+  await assert.rejects(JsonStore.open(directory));
+  assert.equal(await readFile(join(directory, 'recursos.json'), 'utf8'), original);
+  assert.ok((await readdir(directory)).includes('.transaction.json'));
+});
+
+test('un fallo que impide rollback bloquea el store y el diario permite recuperar al reparar el disco', async (t) => {
+  const { directory, store } = await fixture(t);
+  await seed(store);
+  const originalName = store.read('categorias')[0]!.nombre;
+  const blocked = join(directory, 'recursos.json');
+  await rename(blocked, join(directory, 'recursos.backup'));
+  await mkdir(blocked);
+  await assert.rejects(store.transaction(['categorias', 'recursos'], (draft) => {
+    draft.categorias[0]!.nombre = 'Cambio incompleto';
+    draft.recursos[0]!.nombre = 'Tampoco publicar';
+  }), StoreRecoveryError);
+  assert.throws(() => store.read('categorias'), StoreRecoveryError);
+  await assert.rejects(store.mutate('categorias', () => undefined), StoreRecoveryError);
+  assert.ok((await readdir(directory)).includes('.transaction.json'));
+  await rename(blocked, join(directory, 'destino-bloqueado'));
+  const recovered = await JsonStore.open(directory);
+  assert.equal(recovered.read('categorias')[0]?.nombre, originalName);
+  assert.notEqual(recovered.read('recursos')[0]?.nombre, 'Tampoco publicar');
+  assert.ok(!(await readdir(directory)).includes('.transaction.json'));
 });

@@ -12,6 +12,8 @@ import { UsersService } from '../src/services/users.js';
 import { ResourcesService } from '../src/services/resources.js';
 import { AvailabilityService } from '../src/services/availability.js';
 import { ReservationsService } from '../src/services/reservations.js';
+import { InventoryService } from '../src/services/inventory.js';
+import { LoansService } from '../src/services/loans.js';
 import { createSupabaseStorage } from '../src/services/storage.js';
 import type { ImageStorage } from '../src/services/storage.js';
 import { createApp } from '../src/index.js';
@@ -28,7 +30,8 @@ export async function fixture(t: TestContext) {
 export const testApiConfig = loadEnv({ NODE_ENV: 'test', SUPABASE_URL: 'https://storage.example.test',
   SUPABASE_ANON_KEY: 'test-public-key', SUPABASE_SERVICE_ROLE_KEY: 'test-service-key' });
 
-export async function apiFixture(t: TestContext, options: { storage?: ImageStorage; now?: () => Date; timeZone?: string } = {}) {
+export async function apiFixture(t: TestContext, options: { storage?: ImageStorage; now?: () => Date;
+  timeZone?: string; returnDamagedToAvailable?: boolean } = {}) {
   const base = await fixture(t);
   await seed(base.store);
   const config = { ...testApiConfig, timeZone: options.timeZone ?? testApiConfig.timeZone };
@@ -52,7 +55,9 @@ export async function apiFixture(t: TestContext, options: { storage?: ImageStora
   const resources = new ResourcesService(base.store, auth, options.storage ?? createSupabaseStorage(config, noNetwork));
   const availability = new AvailabilityService(base.store, resources, config.timeZone, options.now);
   const reservations = new ReservationsService(base.store, auth, availability);
-  const app = createApp(config, auth, new UsersService(base.store, provider), resources, reservations);
+  const inventory = new InventoryService(base.store, auth, resources, availability.now);
+  const loans = new LoansService(base.store, auth, inventory, options.returnDamagedToAvailable ?? config.returnDamagedToAvailable);
+  const app = createApp(config, auth, new UsersService(base.store, provider), resources, reservations, loans);
   const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
     const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
   });
@@ -69,6 +74,6 @@ export async function apiFixture(t: TestContext, options: { storage?: ImageStora
     }) });
     return { status: response.status, headers: response.headers, body: await response.json() as Record<string, any> };
   };
-  return { ...base, identities, config, auth, resources, availability, reservations, request,
+  return { ...base, identities, config, auth, resources, availability, reservations, inventory, loans, request,
     actor: await auth.authenticate('administrador'), url };
 }

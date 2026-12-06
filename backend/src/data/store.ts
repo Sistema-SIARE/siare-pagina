@@ -4,6 +4,16 @@ import { join } from 'node:path';
 import { resolveDataDir } from '../config/paths.js';
 import { collectionSchemas, collections } from '../types/domain.js';
 import type { Collection, CollectionData, DeepReadonly } from '../types/domain.js';
+import { z } from 'zod';
+
+export type TransactionData<K extends Collection> = { [P in K]: CollectionData[P][] };
+type Snapshots = Partial<Record<Collection, unknown[]>>;
+const journalSchema = z.strictObject({ version: z.literal(1), state: z.enum(['prepared', 'committed']),
+  before: z.record(z.string(), z.unknown()), after: z.record(z.string(), z.unknown()) });
+
+export class StoreRecoveryError extends Error {
+  constructor() { super('La persistencia necesita recuperación antes de aceptar nuevas operaciones.'); }
+}
 
 function freeze<T>(value: T): DeepReadonly<T> {
   if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -28,12 +38,15 @@ export class StoreError extends Error {
 export class JsonStore {
   private readonly cache = new Map<Collection, readonly unknown[]>();
   private queue: Promise<void> = Promise.resolve();
+  private recoveryRequired = false;
+  private journalPending = false;
 
   private constructor(public readonly directory: string) {}
 
   static async open(directory = resolveDataDir()): Promise<JsonStore> {
     const store = new JsonStore(directory);
     await mkdir(directory, { recursive: true });
+    await store.recover();
     for (const collection of collections) {
       let data: unknown;
       try {
@@ -49,6 +62,7 @@ export class JsonStore {
   }
 
   read<K extends Collection>(collection: K): DeepReadonly<CollectionData[K][]> {
+    if (this.recoveryRequired) throw new StoreRecoveryError();
     return this.cache.get(collection) as DeepReadonly<CollectionData[K][]>;
   }
 
@@ -59,6 +73,7 @@ export class JsonStore {
     onFailure?: (error: unknown) => void | Promise<void>,
   ): Promise<T> {
     const operation = this.queue.then(async () => {
+      await this.ensureWritable();
       try {
         const draft = structuredClone(this.read(collection)) as unknown as CollectionData[K][];
         const result = await fn(draft);
@@ -78,6 +93,78 @@ export class JsonStore {
     return operation;
   }
 
+  /** Transacción local con diario recuperable; nunca anidar mutaciones en su callback. */
+  transaction<K extends Collection, T>(targets: readonly K[], fn: (draft: TransactionData<K>) => T | Promise<T>): Promise<T> {
+    const operation = this.queue.then(async () => {
+      await this.ensureWritable();
+      const keys = [...new Set(targets)];
+      if (!keys.length || keys.some((key) => !collections.includes(key))) throw new Error('Colecciones de transacción inválidas.');
+      const before: Snapshots = {};
+      for (const key of keys) before[key] = structuredClone(this.read(key)) as unknown as unknown[];
+      const draft = structuredClone(before) as TransactionData<K>;
+      const result = await fn(draft);
+      const after: Snapshots = {};
+      for (const key of keys) after[key] = this.validate(key, draft[key]);
+      const journal = { version: 1 as const, state: 'prepared' as 'prepared' | 'committed', before, after };
+      // Hasta que el marcador committed se guarde, un reinicio restaura todos los before.
+      await this.writeJson('.transaction.json', journal);
+      this.journalPending = true;
+      try {
+        for (const key of keys) await this.persist(key, after[key]!);
+        await this.writeJson('.transaction.json', { ...journal, state: 'committed' });
+      } catch (error) {
+        try {
+          for (const key of keys) await this.persist(key, before[key]!);
+          await this.clearJournal();
+        } catch {
+          this.recoveryRequired = true;
+          throw new StoreRecoveryError();
+        }
+        throw error;
+      }
+      // Publicar las colecciones a la vez, sin await entre snapshots.
+      for (const key of keys) this.cache.set(key, freeze(after[key]!));
+      // Si no se puede limpiar, la próxima escritura lo intentará antes de modificar nada.
+      await this.clearJournal().catch(() => undefined);
+      return result;
+    });
+    this.queue = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
+  private async clearJournal(): Promise<void> {
+    await unlink(join(this.directory, '.transaction.json')).catch((error: unknown) => { if (!isMissing(error)) throw error; });
+    this.journalPending = false;
+  }
+
+  private async ensureWritable(): Promise<void> {
+    if (this.recoveryRequired) throw new StoreRecoveryError();
+    if (this.journalPending) {
+      try { await this.clearJournal(); } catch { throw new StoreRecoveryError(); }
+    }
+  }
+
+  private async recover(): Promise<void> {
+    let raw: unknown;
+    try { raw = JSON.parse(await readFile(join(this.directory, '.transaction.json'), 'utf8')) as unknown; }
+    catch (error) { if (isMissing(error)) return; throw new StoreRecoveryError(); }
+    const journal = journalSchema.safeParse(raw);
+    if (!journal.success) throw new StoreRecoveryError();
+    const keys = Object.keys(journal.data.before);
+    if (!keys.length || keys.length !== Object.keys(journal.data.after).length ||
+      keys.some((key) => !collections.includes(key as Collection) || !(key in journal.data.after))) throw new StoreRecoveryError();
+    // Validar ambos snapshots completos antes de restaurar cualquier archivo.
+    const snapshots: Snapshots = {};
+    for (const rawKey of keys) {
+      const key = rawKey as Collection;
+      const before = this.validate(key, journal.data.before[key]);
+      const after = this.validate(key, journal.data.after[key]);
+      snapshots[key] = journal.data.state === 'committed' ? after : before;
+    }
+    for (const key of keys as Collection[]) await this.persist(key, snapshots[key]!);
+    await this.clearJournal();
+  }
+
   private validate<K extends Collection>(collection: K, data: unknown): CollectionData[K][] {
     const parsed = collectionSchemas[collection].safeParse(data);
     if (!parsed.success) throw new StoreError(collection, 'La colección no cumple su esquema.', parsed.error);
@@ -93,19 +180,24 @@ export class JsonStore {
   }
 
   private async persist(collection: Collection, rows: readonly unknown[]): Promise<void> {
-    const temporary = join(this.directory, `.${collection}.${randomUUID()}.tmp`);
+    try { await this.writeJson(`${collection}.json`, rows); }
+    catch (error) { throw new StoreError(collection, 'No se pudo guardar; se conserva el snapshot anterior.', error); }
+  }
+
+  private async writeJson(filename: string, data: unknown): Promise<void> {
+    const temporary = join(this.directory, `.${filename}.${randomUUID()}.tmp`);
     try {
       const file = await open(temporary, 'wx', 0o600);
       try {
-        await file.writeFile(`${JSON.stringify(rows, null, 2)}\n`, 'utf8');
+        await file.writeFile(`${JSON.stringify(data, null, 2)}\n`, 'utf8');
         await file.sync();
       } finally {
         await file.close();
       }
-      await rename(temporary, this.filename(collection));
+      await rename(temporary, join(this.directory, filename));
     } catch (error) {
       await unlink(temporary).catch(() => undefined);
-      throw new StoreError(collection, 'No se pudo guardar; se conserva el snapshot anterior.', error);
+      throw error;
     }
   }
 }
