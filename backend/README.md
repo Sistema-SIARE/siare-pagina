@@ -1,7 +1,8 @@
-# Backend SIARE — pasos 1 y 2
+# Backend SIARE — pasos 1, 2 y 3
 
-Implementados los primeros dos pasos de `plan-backend.md`: tipos de dominio, store
-JSON, repositorios, seed, API HTTP, autenticación, permisos por rol y perfil institucional.
+Implementados los primeros tres pasos de `plan-backend.md`: tipos de dominio, store
+JSON, repositorios, seed, API HTTP, autenticación, permisos por rol, perfil institucional
+y gestión administrativa de usuarios.
 El proyecto recibido es una demo HTML/JavaScript/Python; no contiene el backend
 Express ni la base React que los planes dan por existentes.
 
@@ -109,6 +110,44 @@ sí se comprueban en cada petición, incluso después de reiniciar.
 
 Referencia del proveedor: [verificación de identidad con getUser](https://supabase.com/docs/reference/javascript/auth-getuser).
 
+## Gestión de usuarios — paso 3
+
+Estas rutas requieren Bearer de un **administrador activo**. Un agente no puede
+usarlas y un solicitante tampoco. Las respuestas privadas no se guardan en caché.
+
+| Método y ruta | Comportamiento |
+|---|---|
+| `GET /admin/users?rol=&tipo_usuario=&estado=&q=` | Devuelve `{ users: [...] }`; combina filtros y busca nombre, apellidos, correo, matrícula y departamento sin distinguir mayúsculas ni acentos |
+| `POST /admin/users` | Datos de registro más `rol` (`usuario` por defecto); crea la identidad Auth y el perfil JSON con el tipo institucional solicitado |
+| `PATCH /admin/users/:id` | Solo admite `rol`, `tipo_usuario`, `departamento`, `estado`; devuelve `{ user: ... }` |
+| `DELETE /admin/users/:id` | Baja lógica: conserva la identidad, las relaciones y el perfil con `estado: inactivo`; devuelve `{ user: ... }` |
+
+`:id` es el identificador **local del perfil**, no el UUID de Supabase. El alta devuelve
+`201` con `user`, `requires_email_confirmation` y `confirmation_sent`; mantiene la
+confirmación de correo del paso 2 y no devuelve contraseñas. Correo y matrícula no
+pueden repetirse, incluso entre altas simultáneas. El cuerpo POST usa las mismas claves
+sin acentos del registro (`email`, `password`, `nombre`, `apellidos`, `matricula`,
+`tipo_usuario`, `departamento`, `telefono` opcional), más `rol`.
+
+Al cambiar el rol, se actualiza `app_metadata.role` en Auth conservando los demás
+metadatos. Los permisos de la siguiente petición se comprueban de nuevo con Auth;
+un rol enviado en el navegador o guardado en JSON no concede acceso por sí solo.
+No se sincroniza el tipo institucional con `user_metadata`: su fuente es el perfil JSON.
+
+La baja es idempotente y bloquea login, renovación y acceso con tokens ya emitidos.
+`PATCH` con `estado: activo` reactiva el perfil; no se utiliza el bloqueo opcional de
+Supabase, por lo que la baja aplica a esta API. El último administrador activo no puede
+darse de baja, desactivarse ni perder su rol (`409 ULTIMO_ADMINISTRADOR`). Si hay otro
+administrador activo, puede realizarse esa operación, incluso sobre la cuenta propia.
+
+Las escrituras verifican de nuevo los permisos del administrador **dentro del mutex**:
+una solicitud que esperó en la cola no conserva privilegios que ya le retiraron. Si falla
+el guardado local durante el alta se elimina la identidad recién creada. Si falla una
+edición de rol se intenta restablecer el rol previo **antes de liberar la cola**. Ante un
+fallo también de esa compensación, se devuelve `503 COMPENSACION_PENDIENTE` para
+revisar la cuenta en Auth. Auth y JSON no forman una transacción distribuida: un corte
+abrupto del proceso entre ambos requiere revisar su consistencia al recuperarlo.
+
 ## Contrato de persistencia
 
 - `JsonStore.open()` carga y valida las siete colecciones; crea las que faltan.
@@ -122,6 +161,8 @@ Referencia del proveedor: [verificación de identidad con getUser](https://supab
 - Si falla el callback, la validación o el guardado, la caché conserva su snapshot y
   la cola acepta operaciones posteriores. Los temporales de procesos interrumpidos
   no se leen al arrancar.
+- `mutate` admite un callback opcional de compensación ante fallos. Se ejecuta antes
+  de liberar el mutex; no debe iniciar otra mutación del mismo store.
 - Los repositorios exponen lectura, búsqueda, inserción, actualización y mutaciones
   bajo el mismo mutex. Los identificadores no pueden duplicarse ni cambiarse.
 
@@ -138,7 +179,9 @@ o con un servidor cuyo directorio público excluya el backend.
 archivos corruptos, rollback de borradores, fallos reales de escritura, inmutabilidad,
 repositorios y seed idempotente. También prueba por HTTP los registros, login, renovación,
 cierre, recuperación, edición de perfil, cuentas inactivas, separación de roles, CORS,
-límites y compensaciones. Comprueba el adaptador SDK con transporte simulado y que
+límites, administración de usuarios y compensaciones. Incluye altas simultáneas,
+protección del último administrador, permisos retirados mientras una operación espera
+y rollback de roles ante errores de disco. Comprueba el adaptador SDK con transporte simulado y que
 no comparta sesiones. Los tests no necesitan credenciales ni red externa y usan
 carpetas temporales que se eliminan al terminar. Se ejecutaron con Node 24.13.1;
 el código y los tipos apuntan a Node 22. No se ha probado una conexión real con Supabase:

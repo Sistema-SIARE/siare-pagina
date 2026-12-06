@@ -56,15 +56,22 @@ export class JsonStore {
   mutate<K extends Collection, T>(
     collection: K,
     fn: (draft: CollectionData[K][]) => T | Promise<T>,
+    onFailure?: (error: unknown) => void | Promise<void>,
   ): Promise<T> {
     const operation = this.queue.then(async () => {
-      const draft = structuredClone(this.read(collection)) as unknown as CollectionData[K][];
-      const result = await fn(draft);
-      // parse crea un snapshot nuevo: el callback no conserva referencias a la caché.
-      const validated = this.validate(collection, draft);
-      await this.persist(collection, validated);
-      this.cache.set(collection, freeze(validated));
-      return result;
+      try {
+        const draft = structuredClone(this.read(collection)) as unknown as CollectionData[K][];
+        const result = await fn(draft);
+        // parse crea un snapshot nuevo: el callback no conserva referencias a la caché.
+        const validated = this.validate(collection, draft);
+        await this.persist(collection, validated);
+        this.cache.set(collection, freeze(validated));
+        return result;
+      } catch (error) {
+        // Compensar Auth antes de liberar la cola para otra escritura institucional.
+        await onFailure?.(error);
+        throw error;
+      }
     });
     // Un error no bloquea las escrituras posteriores, incluso de otras colecciones.
     this.queue = operation.then(() => undefined, () => undefined);

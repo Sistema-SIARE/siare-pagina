@@ -14,7 +14,8 @@ export interface AuthSession {
 }
 
 export interface AuthProvider {
-  createUser(input: RegisterInput): Promise<User>;
+  createUser(input: RegisterInput, role?: AppRole): Promise<User>;
+  getUserById(id: string): Promise<User>;
   deleteUser(id: string): Promise<void>;
   sendConfirmation(email: string): Promise<void>;
   signIn(email: string, password: string): Promise<AuthSession>;
@@ -56,13 +57,20 @@ export function createSupabaseAuth(config: AppConfig, fetcher: typeof fetch = fe
       global: { fetch: (input, init) => fetcher(input, { ...init, signal: AbortSignal.timeout(10000) }) } },
   );
   return {
-    async createUser(input) {
+    async createUser(input, role = 'usuario') {
       const { email, password, ...metadata } = input;
       const { data, error } = await client(true).auth.admin.createUser({
-        email, password, email_confirm: false, app_metadata: { role: 'usuario' }, user_metadata: metadata,
+        email, password, email_confirm: false, app_metadata: { role }, user_metadata: metadata,
       });
       check(error);
       if (!data.user) throw new HttpError(503, 'AUTH_NO_DISPONIBLE', 'No se pudo crear la cuenta.');
+      return data.user;
+    },
+    async getUserById(id) {
+      const { data, error } = await client(true).auth.admin.getUserById(id);
+      if (error?.status === 404) throw new HttpError(404, 'CUENTA_NO_ENCONTRADA', 'La cuenta no existe en Supabase Auth.');
+      check(error);
+      if (!data.user) throw new HttpError(404, 'CUENTA_NO_ENCONTRADA', 'La cuenta no existe en Supabase Auth.');
       return data.user;
     },
     async deleteUser(id) { check((await client(true).auth.admin.deleteUser(id)).error); },

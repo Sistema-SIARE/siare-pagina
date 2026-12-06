@@ -11,23 +11,26 @@ import { JsonStore } from './data/store.js';
 import { AuthService } from './services/auth.js';
 import { authRoutes } from './routes/auth.js';
 import { accountRoutes } from './routes/account.js';
+import { adminRoutes } from './routes/admin.js';
+import { UsersService } from './services/users.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { HttpError } from './utils/http.js';
 import { emailSchema } from './validators/auth.js';
 
-export function createApp(config: AppConfig, service: AuthService) {
+export function createApp(config: AppConfig, service: AuthService, users: UsersService) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({ origin(origin, callback) {
     if (!origin || config.corsOrigins.includes(origin)) callback(null, true);
     else callback(new HttpError(403, 'ORIGEN_NO_PERMITIDO', 'Origen no permitido.'));
-  }, methods: ['GET', 'POST', 'PATCH', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization'] }));
+  }, methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization'] }));
   if (config.nodeEnv !== 'test') app.use(morgan(':method :status :response-time ms'));
   app.use(express.json({ limit: '16kb' }));
   app.get('/health', (_req, res) => { res.json({ status: 'ok' }); });
   app.use('/auth', authRoutes(service));
   app.use('/account', accountRoutes(service));
+  app.use('/admin', adminRoutes(service, users));
   app.use((_req, _res, next) => { next(new HttpError(404, 'RUTA_NO_ENCONTRADA', 'La ruta no existe.')); });
   app.use(errorHandler);
   return app;
@@ -36,14 +39,15 @@ export function createApp(config: AppConfig, service: AuthService) {
 async function main(): Promise<void> {
   const config = loadEnv();
   const store = await JsonStore.open(config.dataDir);
-  const service = new AuthService(store, createSupabaseAuth(config));
+  const provider = createSupabaseAuth(config);
+  const service = new AuthService(store, provider);
   if (process.argv[2] === '--bootstrap-admin') {
     const { email } = emailSchema.parse({ email: process.argv[3] });
     await service.bootstrapAdmin(email);
     console.log('Primer administrador configurado en Auth y en el perfil local.');
     return;
   }
-  const server = createApp(config, service).listen(config.port, '127.0.0.1', () => {
+  const server = createApp(config, service, new UsersService(store, provider)).listen(config.port, '127.0.0.1', () => {
     console.log(`API SIARE: http://127.0.0.1:${config.port}`);
   });
   server.on('error', () => { console.error('No se pudo iniciar la API; revisa el puerto configurado.'); process.exitCode = 1; });
