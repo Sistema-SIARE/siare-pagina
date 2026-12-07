@@ -1,3 +1,6 @@
+import { DayPicker } from 'react-day-picker';
+import { es } from 'date-fns/locale';
+import { dateKey, dateFromKey } from '../../utils/dates';
 import { useState, type FormEvent } from 'react';
 import { CalendarDays, CheckCircle2, Users } from 'lucide-react';
 import { RESERVATION_STATUS_LABEL, ReservationStatusBadge } from '../../components/reservations/ReservationStatusBadge.js';
@@ -12,6 +15,9 @@ import { USER_TYPE_LABEL, type AgentReservationFilters, type ReservationStatus, 
 import { formatDateLong, formatTimeRange } from '../../utils/dates.js';
 
 export function AgentReservations() {
+  const [calendarView, setCalendarView] = useState(false);
+  const calendarQuery = useAgentReservations({});
+  const [approveTarget, setApproveTarget] = useState<ReservationView | null>(null);
   const [filters, setFilters] = useState<AgentReservationFilters>({ estado: '', fecha: '', id_recurso: '' });
   const spacesQuery = useResources({ tipo: 'espacio' });
   const query = useAgentReservations(filters);
@@ -74,6 +80,13 @@ export function AgentReservations() {
         <p className="page-description">Revisa solicitudes, aprueba o rechaza apartados y registra el inicio y fin de cada actividad.</p></div>
     </div>
 
+    <div className="detail-actions"><button type="button" className="button button-secondary" onClick={()=>setCalendarView(v=>!v)}>{calendarView ? 'Ocultar calendario' : 'Ver calendario de apartados'}</button></div>
+    {calendarView && <section className="detail-panel"><h2>Agenda de espacios</h2><p>Selecciona un día para revisar sus solicitudes. Ámbar: en revisión. Azul: aprobado o en curso.</p>
+      {calendarQuery.isError && <p role="alert">No se pudo cargar la agenda. <button onClick={()=>void calendarQuery.refetch()}>Reintentar</button></p>}
+      <DayPicker mode="single" locale={es} selected={filters.fecha ? dateFromKey(filters.fecha) : undefined} onSelect={d=>setFilters(f=>({...f,fecha:d ? dateKey(d):''}))}
+        modifiers={{pendiente:(calendarQuery.data??[]).filter(r=>r.estado==='pendiente' && (!filters.id_recurso || r.id_recurso===filters.id_recurso)).map(r=>dateFromKey(r.fecha)), ocupado:(calendarQuery.data??[]).filter(r=>['aprobada','en_curso'].includes(r.estado) && (!filters.id_recurso || r.id_recurso===filters.id_recurso)).map(r=>dateFromKey(r.fecha))}}
+        modifiersStyles={{pendiente:{borderBottom:'3px solid #d97706'},ocupado:{outline:'2px solid #2563eb'}}} />
+    </section>}
     <section className="catalog-filters" aria-label="Filtros de reservas">
       <div className="filter-grid">
         <div className="form-field">
@@ -141,7 +154,7 @@ export function AgentReservations() {
           <div className="action-cluster">
             {item.estado === 'pendiente' && <>
               <button type="button" className="button button-primary" disabled={changeStatus.isPending}
-                onClick={() => void runTransition(item.id, 'aprobada')}>Aprobar</button>
+                onClick={() => setApproveTarget(item)}>Aprobar</button>
               <button type="button" className="button button-danger" disabled={changeStatus.isPending}
                 onClick={() => { setRejectTarget(item); setRejectReason(''); setRejectError(null); }}>Rechazar</button>
             </>}
@@ -167,6 +180,10 @@ export function AgentReservations() {
       </div>
     </FormDialog>
 
+    <ConfirmDialog open={Boolean(approveTarget)} title="Aprobar apartado" confirmLabel="Sí, aprobar" busy={changeStatus.isPending}
+      onClose={()=>{if(!changeStatus.isPending)setApproveTarget(null);}} onConfirm={async()=>{if(approveTarget){await runTransition(approveTarget.id,'aprobada');setApproveTarget(null);}}}>
+      <p>¿Confirmas aprobar el apartado de {approveTarget?.recurso?.nombre}? El horario permanecerá bloqueado para otras solicitudes.</p>
+    </ConfirmDialog>
     <ConfirmDialog open={Boolean(cancelTarget)} title="Cancelar reserva" confirmLabel="Sí, cancelar"
       busy={cancel.isPending} error={cancelError} onConfirm={() => void confirmCancel()}
       onClose={() => { if (!cancel.isPending) setCancelTarget(null); }}>
