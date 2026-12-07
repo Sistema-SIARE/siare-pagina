@@ -1,5 +1,22 @@
 # Frontend de SIARE
 
+## Ampliaciones posteriores a la revisión de requisitos
+
+- Perfil editable en `/account/profile`, con datos institucionales de solo lectura.
+- Agenda mensual del encargado, selección de día y confirmación antes de aprobar.
+- Indicadores de devoluciones de hoy y unidades entregadas sin devolver.
+- Resúmenes de unidades al autorizar/devolver y fecha real de devolución opcional.
+- Observaciones obligatorias para devoluciones regulares o dañadas.
+- Indicador mensual de reservas, distribución por estado y vista previa de imágenes.
+- Catálogo accesible en `/agente/resources` únicamente para encargados con el permiso
+  `can_manage_catalog` verificado por Auth. El permiso permite gestionar espacios,
+  equipos, categorías e imágenes; no permite administrar usuarios ni consultar reportes.
+  Los demás encargados conservan los permisos originales.
+
+La compilación final y las 56 pruebas automáticas del frontend pasan. Estas pruebas
+no sustituyen una revisión visual ni la ejecución manual de todos los formularios.
+El enlace temporal sirve `dist/` y `/api` mediante un proceso local adicional.
+
 Pasos 1 a 8 del plan: base React, tokens, Tailwind, layout institucional, sesión
 con rutas protegidas por rol, formularios de acceso, catálogos de espacios y
 equipos, reservas, préstamos, panel del encargado de área, panel de administración,

@@ -1,5 +1,23 @@
 # Backend SIARE
 
+## Actualización posterior a la revisión de requisitos
+
+El frontend React ya está conectado a esta API. Las referencias posteriores a una
+interfaz pendiente describen el estado de las fases originales.
+
+El permiso opcional `app_metadata.can_manage_catalog = true`, asignado únicamente
+desde el servidor, habilita las rutas administrativas de recursos y categorías,
+incluida la carga de imágenes, sin conceder administración de usuarios o reportes.
+No se acepta desde el registro ni desde la edición del perfil. Las escrituras vuelven
+a consultar Auth antes de confirmar el cambio. Sin ese permiso, la matriz original
+de roles se mantiene.
+
+Las devoluciones de condición `regular` o `danada` exigen observaciones de al menos
+cinco caracteres. La verificación actual comprende 113 pruebas automatizadas.
+También se comprobó carga y lectura pública de una imagen real en Storage, retirando
+el archivo de verificación al terminar. Los flujos completos con navegador y cada rol
+deben distinguirse de estas pruebas aisladas.
+
 Implementados los ocho pasos de `plan-backend.md`: tipos de dominio, store
 JSON, repositorios, seed, API HTTP, autenticación, permisos por rol, perfil institucional
 y gestión administrativa de usuarios, recursos, categorías e imágenes, disponibilidad

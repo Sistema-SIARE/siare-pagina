@@ -1,5 +1,23 @@
 # Seguimiento de implementación
 
+## Revisión y ampliaciones posteriores
+
+Se contrastó el código con los planes originales de Descargas. La declaración de
+ocho pasos completos que aparece más abajo corresponde al cierre original y no
+acredita cumplimiento exhaustivo ni verificación visual de todos los requisitos.
+
+Se añadieron perfil editable, agenda del encargado, confirmación de aprobación,
+indicadores pendientes, resúmenes de inventario en préstamos, fecha de devolución,
+validación de observaciones, resumen mensual administrativo y vista previa de imágenes.
+Por solicitud del titular se habilitó a su cuenta encargada un permiso específico
+de catálogo, conservando la separación entre aprobaciones y administración general.
+La segunda cuenta indicada quedó configurada como primer administrador.
+
+Validación: compilación de frontend/backend, 113 pruebas de backend y 56 de frontend.
+Storage se configuró y se verificó una carga/lectura/eliminación real de una imagen de
+prueba. El enlace público y CORS se verifican por HTTP. No se declara una revisión
+visual exhaustiva ni recorridos manuales de extremo a extremo de todos los módulos.
+
 Se siguen los planes proporcionados por el usuario, primero backend y después frontend.
 Cada paso requiere validación, commit en español y autorización para continuar.
 El repositorio inicial es una demo estática; los componentes que los planes suponen
