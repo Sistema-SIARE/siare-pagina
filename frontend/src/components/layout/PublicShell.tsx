@@ -24,7 +24,7 @@ function keepMenuFocus(event: KeyboardEvent<HTMLDialogElement>) {
   }
 }
 
-function Navigation({ close }: { close?: () => void }) {
+function Navigation({ close, navLabel = 'Navegación principal' }: { close?: () => void; navLabel?: string }) {
   const { user, logout } = useAuth();
   const area = user?.role === 'agente' ? { to: '/agente', label: 'Panel de área', icon: ShieldCheck }
     : user?.role === 'administrador' ? { to: '/admin', label: 'Administración', icon: Settings2 } : null;
@@ -33,7 +33,7 @@ function Navigation({ close }: { close?: () => void }) {
       SIARE<span>Recursos y espacios</span>
     </Link>
     <div className="campus-label"><Building2 size={20} aria-hidden="true" /><span>Campus universitario<small>Comunidad institucional</small></span></div>
-    <nav aria-label="Navegación principal">
+    <nav aria-label={navLabel}>
       <p className="nav-label">Explorar</p>
       {navigation.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'}
         className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
@@ -148,7 +148,7 @@ export function PublicShell() {
       onClose={() => { if (document.activeElement === document.body) menuRef.current?.focus(); }}>
       <div className="mobile-navigation-content">
         <button type="button" className="icon-button close-menu" onClick={closeMenu} aria-label="Cerrar menú"><X size={22} aria-hidden="true" /></button>
-        <Navigation close={closeMenu} />
+        <Navigation close={closeMenu} navLabel="Navegación móvil" />
       </div>
     </dialog>
     <div className="workspace">

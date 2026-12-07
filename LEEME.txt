@@ -31,7 +31,7 @@ Las cuentas de ejemplo anteriores pertenecen solamente a la demo.
 La interfaz nueva ya incluye el cliente de sesion y los formularios de acceso.
 Falta configurar credenciales reales de Supabase para usar cuentas y correos reales.
 
-FRONTEND NUEVO (PASOS 1 A 7)
+FRONTEND NUEVO (PASOS 1 A 8 COMPLETADOS)
 
 La carpeta "frontend" contiene la base React con navegacion, modo oscuro,
 estilos institucionales, proteccion de rutas por rol, formularios de acceso,

@@ -64,12 +64,20 @@ Se inició con autorización después de los ocho pasos del backend, conforme a
    y carga de imágenes multipart a Storage; reportes de uso y préstamos (`/admin/reports`)
    con exportación CSV segura; y bitácora de auditoría paginada (`/admin/audit`).
    Pruebas locales y compilación de producción aprobadas.
-8. Responsive, accesibilidad y pulido final: pendiente.
+8. Responsive, accesibilidad y pulido final: completado. Carga diferida por ruta
+   (`React.lazy` + `Suspense`) para dividir los paquetes de rol y catálogos,
+   `ErrorBoundary` global de recuperación, desplazamiento seguro en barra lateral
+   y tablas en móvil, etiquetas diferenciadas de navegación (`Navegación principal`
+   y `Navegación móvil`), bloqueo de scroll para diálogos abiertos y soporte para
+   `prefers-reduced-motion: reduce`. 55 pruebas locales, `tsc --noEmit`,
+   `vite build` y `npm audit` (0 alertas) aprobados.
 
 Se mantienen las preferencias del usuario sobre el documento: modo oscuro,
 azul fuerte, sin sombras ni degradados y nombre SIARE sin símbolo. La base nueva
 usa Vite 6.4 y React Router 7 por soporte y correcciones de seguridad; los detalles
 están en `frontend/README.md`. El cliente de sesión ya utiliza los contratos de la
-API, pero faltan credenciales reales para verificar Supabase. Los formularios de acceso, los catálogos de espacios y equipos, las reservas, los
-préstamos, el panel del encargado de área y el panel de administración ya están
-implementados. Falta el cierre de responsive, accesibilidad y pulido final (paso 8).
+API, pero faltan credenciales reales para verificar Supabase. Los ocho pasos del frontend están implementados, compilados y validados con 55
+pruebas HTTP/unitarias aisladas y `npm audit` sin alertas. Falta configurar un
+proyecto real de Supabase Auth/Storage para las pruebas de integración de punta a
+punta y verificar visualmente los pasos 4 a 8 en Chrome con depuración remota
+habilitada.

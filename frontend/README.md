@@ -1,8 +1,9 @@
 # Frontend de SIARE
 
-Pasos 1 a 7 del plan: base React, tokens, Tailwind, layout institucional, sesión
+Pasos 1 a 8 del plan: base React, tokens, Tailwind, layout institucional, sesión
 con rutas protegidas por rol, formularios de acceso, catálogos de espacios y
-equipos, reservas, préstamos, panel del encargado de área y panel de administración.
+equipos, reservas, préstamos, panel del encargado de área, panel de administración,
+carga diferida por ruta, accesibilidad y diseño responsivo.
 Modo oscuro por defecto, azul de acción, superficies neutras y sin sombras ni
 degradados. Se conserva el nombre SIARE sin símbolo. El tema claro es opcional y
 la preferencia se guarda en este navegador.
@@ -77,6 +78,10 @@ compilación local en el puerto 5152. Detén `dev` antes de usar `preview`.
 - Panel de administración (`/admin`, `/admin/users`, `/admin/resources`,
   `/admin/reports`, `/admin/audit`) con métricas generales, gestión de usuarios,
   recursos, categorías, carga de imágenes, reportes exportables a CSV y auditoría.
+- Carga diferida por ruta (`React.lazy` + `Suspense`), `ErrorBoundary` de
+  recuperación, desplazamiento vertical en barra lateral, tablas con desplazamiento
+  horizontal contenido, bloqueo de desplazamiento en diálogos abiertos y soporte
+  para `prefers-reduced-motion: reduce`.
 
 Todas las rutas funcionales del plan ya están conectadas a los contratos de la
 API, manteniendo la separación estricta entre agente y administrador. No se
@@ -192,8 +197,10 @@ vencidos o rechazados, limpieza de tokens, botón para mostrar la contraseña y
 formularios móviles sin desbordamiento. Los 16 escenarios pasan; las capturas y el
 guion de comprobación no forman parte del proyecto.
 
-En el paso 4 se validaron los contratos HTTP, utilidades de fechas/franjas,
-validación de formulario de reserva y compilación de producción (`npm test` con 43
-pruebas y `npm run build`). La verificación visual en Chrome del paso 4 quedó
-pendiente por no estar activa la depuración remota de Chrome, y la conexión real
-sigue pendiente de configurar Supabase Auth/Storage y sus redirecciones.
+En los pasos 4 a 8 se validaron los contratos HTTP, utilidades de fechas/franjas,
+validación de formularios de reserva y préstamo, servicios del agente y
+administración, exportación CSV segura, carga diferida y compilación de producción
+(`npm test` con 55 pruebas, `npm run build` y `npm audit` con 0 alertas). La
+verificación visual en Chrome de los pasos 4 a 8 quedó pendiente por no estar
+activa la depuración remota de Chrome, y la conexión real sigue pendiente de
+configurar Supabase Auth/Storage y sus redirecciones.

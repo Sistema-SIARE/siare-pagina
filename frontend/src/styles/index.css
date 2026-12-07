@@ -19,7 +19,7 @@
 @layer components {
   .skip-link { @apply fixed left-4 top-4 z-50 -translate-y-24 rounded-control bg-primary px-4 py-3 font-semibold; color: rgb(var(--color-on-primary)); }
   .skip-link:focus { transform: translateY(0); }
-  .sidebar { @apply fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-line bg-surface px-5 pb-5 pt-8 lg:flex; }
+  .sidebar { @apply fixed inset-y-0 left-0 z-20 hidden w-64 flex-col overflow-y-auto border-r border-line bg-surface px-5 pb-5 pt-8 lg:flex; }
   .brand { @apply inline-flex w-fit flex-col px-3 text-2xl font-bold tracking-tight; }
   .brand span { @apply mt-1 text-sm font-normal tracking-normal text-ink-muted; }
   .campus-label { @apply my-8 flex items-center gap-3 rounded-control border border-line px-3 py-3 text-sm; }
@@ -118,11 +118,15 @@
   .mobile-navigation::backdrop { background: rgb(0 0 0 / 0.65); }
   .mobile-navigation-content { @apply relative flex min-h-full flex-col px-5 pb-5 pt-8; }
   .close-menu { @apply absolute right-3 top-3; }
-  body:has(.mobile-navigation[open]) { overflow: hidden; }
+  body:has(dialog[open]) { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .button, .nav-link, .icon-button { transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin, .skeleton-media, .skeleton-body span { animation: none; }
 }
 
 @layer components {
@@ -144,8 +148,8 @@
 
   .catalog-status { @apply mb-4 flex flex-wrap justify-between gap-2 text-sm text-ink-muted; }
   .resource-grid { @apply grid gap-5 md:grid-cols-2 xl:grid-cols-3; }
-  .resource-card { @apply overflow-hidden rounded-card border border-line bg-surface; }
-  .resource-card-link { @apply block h-full; }
+  .resource-card { @apply flex flex-col overflow-hidden rounded-card border border-line bg-surface; }
+  .resource-card-link { @apply block flex-1; }
   .resource-card:hover { @apply border-primary-mid; }
   .resource-media { @apply relative h-44 border-b border-line bg-primary-soft; }
   .resource-media img { @apply h-full w-full object-cover; }
@@ -416,8 +420,8 @@
   .action-cluster { @apply flex flex-wrap gap-2; }
   .badge-row { @apply flex flex-wrap items-center gap-2; }
 
-  .table-scroll { @apply overflow-x-auto rounded-panel border border-line bg-surface; }
-  .data-table { @apply w-full border-collapse text-left text-sm; }
+  .table-scroll { @apply max-w-full overflow-x-auto rounded-panel border border-line bg-surface; }
+  .data-table { @apply w-full min-w-[38rem] border-collapse text-left text-sm; }
   .data-table th { @apply border-b border-line bg-raised px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-muted; }
   .data-table td { @apply border-b border-line px-4 py-3 align-middle; }
   .data-table tbody tr:last-child td { @apply border-b-0; }
