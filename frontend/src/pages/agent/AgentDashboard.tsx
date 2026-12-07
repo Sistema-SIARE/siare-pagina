@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronRight, Package, ShieldCheck, Wrench } from 'lucide-react';
 import { ErrorState, LoadingBlock } from '../../components/ui/Feedback.js';
 import { useAgentInventory, useAgentLoans, useAgentReservations } from '../../hooks/useAgent.js';
+import { institutionalDateTimeParts } from '../../utils/dates';
 import { apiError } from '../../services/api.js';
 
 export function AgentDashboard() {
@@ -13,6 +14,9 @@ export function AgentDashboard() {
   const loanRows = loans.data ?? [];
   const invRows = inventory.data ?? [];
   const now = Date.now();
+  const today = institutionalDateTimeParts(new Date().toISOString())?.fecha;
+  const dueToday = loanRows.filter(l => ['autorizado','entregado'].includes(l.estado) && institutionalDateTimeParts(l.fecha_devolucion_esperada)?.fecha === today).length;
+  const unitsOut = loanRows.filter(l => l.estado === 'entregado').reduce((n,l)=>n+l.items.reduce((a,i)=>a+i.cantidad,0),0);
 
   const pendingReservations = resRows.filter((item) => item.estado === 'pendiente').length;
   const approvedReservations = resRows.filter((item) => item.estado === 'aprobada' || item.estado === 'en_curso').length;
@@ -41,6 +45,8 @@ export function AgentDashboard() {
 
     {!loading && <>
       <section className="kpi-grid" aria-label="Indicadores operativos">
+        <article className="kpi-card"><p className="eyebrow">Devoluciones de hoy</p><strong>{dueToday}</strong><span>Préstamos pendientes de recibir hoy</span></article>
+        <article className="kpi-card"><p className="eyebrow">Equipos prestados</p><strong>{unitsOut}</strong><span>Unidades entregadas sin devolver</span></article>
         <article className="kpi-card">
           <p className="eyebrow">Reservas de espacios</p>
           <strong>{pendingReservations}</strong>

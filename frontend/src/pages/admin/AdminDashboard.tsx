@@ -1,12 +1,17 @@
 import { Link } from 'react-router-dom';
 import { BarChart3, Building2, ChevronRight, FileText, Settings2, Users } from 'lucide-react';
 import { ErrorState, LoadingBlock } from '../../components/ui/Feedback.js';
-import { useAdminStats } from '../../hooks/useAdmin.js';
+import { useAdminStats, useUsageReport } from '../../hooks/useAdmin.js';
+import { dateKey, institutionalToday } from '../../utils/dates.js';
 import { apiError } from '../../services/api.js';
 import { formatTimestamp } from '../../utils/dates.js';
 
 export function AdminDashboard() {
   const stats = useAdminStats();
+  const today = institutionalToday();
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const monthEnd = new Date(today.getFullYear(), today.getMonth()+1, 0);
+  const monthly = useUsageReport(dateKey(monthStart), dateKey(monthEnd), true);
   const data = stats.data;
 
   return <>
@@ -25,6 +30,7 @@ export function AdminDashboard() {
 
     {data && <>
       <section className="kpi-grid" aria-label="Indicadores generales">
+        <article className="kpi-card"><p className="eyebrow">Reservas del mes</p><strong>{monthly.isLoading ? '…' : monthly.data?.total ?? '—'}</strong><span>{dateKey(monthStart)} a {dateKey(monthEnd)}</span>{monthly.isError && <button className="text-button" onClick={()=>void monthly.refetch()}>Reintentar indicador</button>}</article>
         <article className="kpi-card">
           <p className="eyebrow">Usuarios</p>
           <strong>{data.usuarios.activos} / {data.usuarios.total}</strong>
@@ -41,6 +47,7 @@ export function AdminDashboard() {
           <span>{data.reservas.por_estado.pendiente} reservas pendientes · {data.prestamos.activos} préstamos activos ({data.prestamos.vencidos} vencidos)</span>
         </article>
       </section>
+      <section className="detail-panel"><h2>Reservas por estado</h2><ul className="peak-bars">{Object.entries(data.reservas.por_estado).map(([estado,total])=><li key={estado}><span>{estado}</span><meter min={0} max={Math.max(1,data.reservas.total)} value={total} aria-label={estado} /><strong>{total}</strong></li>)}</ul></section>
       <p className="timezone-note">Corte generado el {formatTimestamp(data.generado_en)} ({data.zona_horaria}).</p>
     </>}
 
