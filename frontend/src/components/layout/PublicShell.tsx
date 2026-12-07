@@ -39,6 +39,7 @@ function Navigation({ close, navLabel = 'Navegación principal' }: { close?: () 
         className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
         <Icon size={20} aria-hidden="true" />{label}
       </NavLink>)}
+      <NavLink to="/account/profile" className="nav-link" onClick={close}><Users size={20} />Mi perfil</NavLink>
       <p className="nav-label account-nav">Mi actividad</p>
       <NavLink to="/account/reservations" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
         <CalendarDays size={20} aria-hidden="true" />Mis reservas

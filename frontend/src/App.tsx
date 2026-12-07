@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { LoadingBlock } from './components/ui/Feedback';
 import type { AuthLink } from './services/auth-forms';
 
+const Profile = lazy(() => import('./pages/account/Profile').then(m => ({default:m.Profile})));
 const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
 const Register = lazy(() => import('./pages/Register').then((m) => ({ default: m.Register })));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword').then((m) => ({ default: m.ForgotPassword })));
@@ -46,6 +47,7 @@ export function App({ authLink }: { authLink: AuthLink }) {
           <Route path="equipos/:id" element={<EquipmentDetail />} />
           <Route path="account" element={<ProtectedRoute />}>
             <Route index element={<Navigate to="reservations" replace />} />
+            <Route path="profile" element={<Profile />} />
             <Route path="reservations" element={<MyReservations />} />
             <Route path="reservations/:id" element={<MyReservationDetail />} />
             <Route path="loans" element={<MyLoans />} />

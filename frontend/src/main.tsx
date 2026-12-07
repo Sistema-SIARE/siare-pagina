@@ -41,6 +41,7 @@ function Root() {
     client.removeQueries({ queryKey: loanKeys.all });
     client.removeQueries({ queryKey: agentKeys.all });
     client.removeQueries({ queryKey: adminKeys.all });
+    client.removeQueries({ queryKey: ['account-profile'] });
     cart.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, client]);
