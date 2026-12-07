@@ -12,6 +12,7 @@ import { consumeAuthLink, type AuthLink } from './services/auth-forms';
 import { ApiError } from './services/api';
 import { reservationKeys } from './hooks/useReservations';
 import { loanKeys } from './hooks/useLoans';
+import { agentKeys } from './hooks/useAgent';
 
 // Leer y borrar credenciales antes de montar el router.
 const initialAuthLink = consumeAuthLink(window.location.href);
@@ -37,6 +38,7 @@ function Root() {
   useEffect(() => {
     client.removeQueries({ queryKey: reservationKeys.all });
     client.removeQueries({ queryKey: loanKeys.all });
+    client.removeQueries({ queryKey: agentKeys.all });
     cart.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, client]);

@@ -15,6 +15,10 @@ import { Equipment } from './pages/equipment/Equipment';
 import { EquipmentDetail } from './pages/equipment/EquipmentDetail';
 import { MyLoans } from './pages/account/MyLoans';
 import { MyLoanDetail } from './pages/account/MyLoanDetail';
+import { AgentDashboard } from './pages/agent/AgentDashboard';
+import { AgentReservations } from './pages/agent/AgentReservations';
+import { AgentLoans } from './pages/agent/AgentLoans';
+import { AgentInventory } from './pages/agent/AgentInventory';
 import type { AuthLink } from './services/auth-forms';
 
 export function App({ authLink }: { authLink: AuthLink }) {
@@ -34,7 +38,10 @@ export function App({ authLink }: { authLink: AuthLink }) {
         <Route path="*" element={<Section section="missing" />} />
       </Route>
       <Route path="agente" element={<ProtectedRoute roles={['agente']} />}>
-        <Route index element={<Section section="agent" />} />
+        <Route index element={<AgentDashboard />} />
+        <Route path="reservations" element={<AgentReservations />} />
+        <Route path="loans" element={<AgentLoans />} />
+        <Route path="inventory" element={<AgentInventory />} />
         <Route path="*" element={<Section section="missing" />} />
       </Route>
       <Route path="admin" element={<ProtectedRoute roles={['administrador']} />}>

@@ -165,3 +165,34 @@ export interface EquipmentAvailability {
   hasta?: string;
   cantidad_proyectada?: number;
 }
+
+export interface InventoryItemView extends Resource {
+  cantidad_comprometida: number;
+  cantidad_fuera_de_servicio: number;
+}
+
+export interface AgentReservationFilters {
+  estado?: ReservationStatus | '';
+  fecha?: string;
+  id_recurso?: string;
+}
+
+export interface AuthorizeLoanInput {
+  fecha_salida: string;
+  fecha_devolucion_esperada: string;
+  receptor_nombre: string;
+  receptor_matricula: string;
+  receptor_correo: string;
+}
+
+export interface ReturnLoanInput {
+  condicion_devolucion: ReturnCondition;
+  observaciones_devolucion: string;
+  fecha_devolucion_real?: string;
+}
+
+export interface AdjustInventoryInput {
+  cantidad_total?: number;
+  cantidad_disponible?: number;
+  estado?: Resource['estado'];
+}

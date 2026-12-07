@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Building2, CalendarDays, CircleHelp, Home, LogIn, LogOut, Menu, Monitor, Moon, Package, Settings2, ShieldCheck, Sun, X } from 'lucide-react';
+import { Building2, CalendarDays, CircleHelp, Home, LogIn, LogOut, Menu, Monitor, Moon, Package, Settings2, ShieldCheck, Sun, Wrench, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -46,9 +46,22 @@ function Navigation({ close }: { close?: () => void }) {
       <NavLink to="/account/loans" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
         <Package size={20} aria-hidden="true" />Mis préstamos
       </NavLink>
-      {area && <NavLink to={area.to} className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
-        <area.icon size={20} aria-hidden="true" />{area.label}
-      </NavLink>}
+      {area && <>
+        <NavLink to={area.to} end className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+          <area.icon size={20} aria-hidden="true" />{area.label}
+        </NavLink>
+        {user?.role === 'agente' && <>
+          <NavLink to="/agente/reservations" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+            <CalendarDays size={20} aria-hidden="true" />Reservas de área
+          </NavLink>
+          <NavLink to="/agente/loans" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+            <Package size={20} aria-hidden="true" />Préstamos de área
+          </NavLink>
+          <NavLink to="/agente/inventory" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+            <Wrench size={20} aria-hidden="true" />Inventario
+          </NavLink>
+        </>}
+      </>}
     </nav>
     <div className="sidebar-footer">
       <div className="sidebar-help"><CircleHelp size={20} aria-hidden="true" /><p>¿Necesitas ayuda?<span>Acércate al encargado de tu área.</span></p></div>
@@ -79,6 +92,10 @@ export function PublicShell() {
     : location.pathname.startsWith('/account/reservations/') ? 'Detalle de reserva'
     : location.pathname === '/account/loans' ? 'Mis préstamos'
     : location.pathname.startsWith('/account/loans/') ? 'Detalle de préstamo'
+    : location.pathname === '/agente' ? 'Panel de área'
+    : location.pathname === '/agente/reservations' ? 'Reservas de área'
+    : location.pathname === '/agente/loans' ? 'Préstamos de área'
+    : location.pathname === '/agente/inventory' ? 'Inventario de equipos'
     : location.pathname.startsWith('/agente') ? 'Panel de área'
     : location.pathname.startsWith('/admin') ? 'Administración'
     : location.pathname === '/login' ? 'Acceso institucional'

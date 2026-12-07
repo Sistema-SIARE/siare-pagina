@@ -1,8 +1,8 @@
 # Frontend de SIARE
 
-Pasos 1 a 5 del plan: base React, tokens, Tailwind, layout institucional, sesión
+Pasos 1 a 6 del plan: base React, tokens, Tailwind, layout institucional, sesión
 con rutas protegidas por rol, formularios de acceso, catálogos de espacios y
-equipos, calendario de disponibilidad y solicitud/cancelación de reservas y préstamos.
+equipos, reservas, préstamos y panel operativo del encargado de área.
 Modo oscuro por defecto, azul de acción, superficies neutras y sin sombras ni
 degradados. Se conserva el nombre SIARE sin símbolo. El tema claro es opcional y
 la preferencia se guarda en este navegador.
@@ -69,12 +69,16 @@ compilación local en el puerto 5152. Detén `dev` antes de usar `preview`.
   seguimiento/cancelación en `/account/loans` y `/account/loans/:id`.
 - Limpieza de consultas privadas y selección múltiple al cambiar o cerrar sesión.
 
-Los paneles (`/agente`, `/admin`) muestran un aviso de próxima disponibilidad.
-El acceso, los catálogos de espacios y equipos, las reservas y los préstamos ya
-están implementados; las operaciones de los paneles se implementarán en sus fases.
-No se presentan existencias, reservas o usuarios ficticios como datos reales. El
-visitante sin tokens puede navegar por las rutas públicas aunque la API esté
-detenida.
+- Panel del agente (`/agente`, `/agente/reservations`, `/agente/loans`,
+  `/agente/inventory`) con gestión de reservas (aprobar, rechazar, iniciar,
+  finalizar, cancelar), préstamos (autorizar con receptor, entregar, cancelar,
+  devolver con condición) y ajuste de inventario de equipos.
+
+El panel de administración (`/admin`) muestra un aviso de próxima disponibilidad.
+Las operaciones del encargado de área ya están implementadas sobre sus rutas
+exclusivas sin mezclar permisos con el administrador. No se presentan datos
+ficticios como reales. El visitante sin tokens puede navegar por las rutas públicas
+aunque la API esté detenida.
 
 ## Reglas de sesión y permisos
 
@@ -92,7 +96,7 @@ guardados no habilitan una ruta privada sin consultar primero al servidor.
 | --- | --- |
 | `/`, `/espacios`, `/espacios/:id`, `/equipos`, `/equipos/:id` | Público |
 | `/account/*` (`/account/reservations`, `/account/loans`) | Cualquier usuario autenticado |
-| `/agente/*` | Solo `agente` |
+| `/agente/*` (`/agente/reservations`, `/agente/loans`, `/agente/inventory`) | Solo `agente` |
 | `/admin/*` | Solo `administrador` |
 | `/login`, `/register` | Visitantes; con sesión redirigen al inicio del rol |
 | `/forgot-password` | Público; respuesta genérica sin enumerar correos |
@@ -158,7 +162,7 @@ privadas de Supabase al frontend ni a variables `VITE_*`.
 
 ## Archivos generados y validación
 
-`npm test` compila y ejecuta 49 pruebas con el runner nativo de Node y un servidor
+`npm test` compila y ejecuta 52 pruebas con el runner nativo de Node y un servidor
 HTTP aislado; no requiere Supabase, SQL ni archivos de usuarios. Cubren contratos
 HTTP, tokens adulterados o incompletos, vencimiento, renovación automática y
 concurrente, 401/403, fallos temporales, reintento, falta de almacenamiento,

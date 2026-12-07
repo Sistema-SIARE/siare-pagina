@@ -52,7 +52,12 @@ Se inició con autorización después de los ocho pasos del backend, conforme a
    solicitud individual o múltiple (`POST /loans`) en zona `America/Mazatlan`;
    y seguimiento/cancelación en `Mis préstamos` (`/account/loans`). Pruebas
    locales y compilación de producción aprobadas.
-6. Panel del agente: pendiente.
+6. Panel del agente: completado. Resumen operativo (`/agente`), bandeja de
+   reservas de espacios (`/agente/reservations`) con aprobación, rechazo, inicio,
+   finalización y cancelación; bandeja de préstamos (`/agente/loans`) con
+   autorización de receptor, entrega, cancelación y devolución con condición/daño;
+   e inventario de equipos (`/agente/inventory`) con ajuste de existencias y
+   estado. Pruebas locales y compilación de producción aprobadas.
 7. Panel administrador: pendiente.
 8. Responsive, accesibilidad y pulido final: pendiente.
 
@@ -61,5 +66,6 @@ azul fuerte, sin sombras ni degradados y nombre SIARE sin símbolo. La base nuev
 usa Vite 6.4 y React Router 7 por soporte y correcciones de seguridad; los detalles
 están en `frontend/README.md`. El cliente de sesión ya utiliza los contratos de la
 API, pero faltan credenciales reales para verificar Supabase. Los formularios de acceso, los catálogos de espacios y equipos, las reservas, los
-préstamos y su seguimiento en `Mis reservas` y `Mis préstamos` ya están disponibles;
-los paneles operativos todavía muestran avisos de próxima disponibilidad.
+préstamos, su seguimiento y el panel operativo del encargado de área ya están
+disponibles; el panel de administración todavía muestra un aviso de próxima
+disponibilidad.
