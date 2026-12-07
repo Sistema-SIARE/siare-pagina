@@ -21,6 +21,7 @@ import { AvailabilityService } from '../src/services/availability.js';
 import { ReservationsService } from '../src/services/reservations.js';
 import { InventoryService } from '../src/services/inventory.js';
 import { LoansService } from '../src/services/loans.js';
+import { ReportsService } from '../src/services/reports.js';
 import { createSupabaseStorage } from '../src/services/storage.js';
 import { createApp } from '../src/index.js';
 import { requireAuth } from '../src/middleware/auth.js';
@@ -28,6 +29,7 @@ import { requireRole } from '../src/middleware/requireRole.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { HttpError } from '../src/utils/http.js';
 import { fixture } from './helpers.js';
+import { JsonStore, StoreRecoveryError } from '../src/data/store.js';
 
 const config = loadEnv({ NODE_ENV: 'test', SUPABASE_URL: 'https://auth.example.test',
   SUPABASE_ANON_KEY: 'test-public-key', SUPABASE_SERVICE_ROLE_KEY: 'test-service-key' });
@@ -127,7 +129,7 @@ async function setup(t: TestContext) {
   const availability = new AvailabilityService(base.store, resources, config.timeZone);
   const inventory = new InventoryService(base.store, service, resources);
   const request = await listen(t, createApp(config, service, users, resources, new ReservationsService(base.store, service, availability),
-    new LoansService(base.store, service, inventory)));
+    new LoansService(base.store, service, inventory), new ReportsService(base.store, config.timeZone)));
   return { ...base, provider, service, users, request };
 }
 
@@ -144,6 +146,9 @@ test('registro crea perfil sin contraseña y obliga a confirmar correo; no permi
   const saved = await readFile(join(directory, 'usuarios.json'), 'utf8');
   assert.ok(!saved.includes(registration.password));
   assert.ok(!saved.includes('access_token'));
+  const audit = store.read('auditoria');
+  assert.equal(audit.filter((row) => row.accion === 'usuario_registrado' && row.id_entidad === created.body.user.id).length, 1);
+  assert.ok(!JSON.stringify(audit).includes(registration.password));
   for (const extra of [{ rol: 'administrador' }, { role: 'agente' }, { app_metadata: { role: 'administrador' } }]) {
     assert.equal((await request('/auth/register', 'POST', { ...registration, ...extra })).status, 400);
   }
@@ -157,10 +162,14 @@ test('registro compensa la identidad creada si no se puede guardar el perfil', a
   // Un directorio en el destino impide el rename final.
   const { mkdir } = await import('node:fs/promises');
   await mkdir(path);
-  await assert.rejects(service.register(registerSchema.parse(registration)), /No se pudo guardar/);
+  await assert.rejects(service.register(registerSchema.parse(registration)), StoreRecoveryError);
   assert.equal(provider.deleted.length, 1);
   assert.equal(provider.users.size, 0);
-  assert.equal(store.read('usuarios').length, 0);
+  assert.throws(() => store.read('usuarios'), StoreRecoveryError);
+  await rename(path, join(directory, 'destino-bloqueado'));
+  const recovered = await JsonStore.open(directory);
+  assert.equal(recovered.read('usuarios').length, 0);
+  assert.equal(recovered.read('auditoria').length, 0);
 });
 
 test('matrícula duplicada no crea otro perfil y revierte solo la identidad nueva', async (t) => {
@@ -199,6 +208,7 @@ test('login, refresh y me devuelven el rol de Auth aunque el JSON diga administr
   assert.equal((await request('/auth/refresh', 'POST', { refresh_token: 'refresh-ana' })).status, 200);
   assert.equal((await request('/auth/login', 'POST', { email: user.email, password: 'incorrecta' })).status, 401);
   assert.equal((await request('/auth/refresh', 'POST', { refresh_token: 'invalido' })).status, 401);
+  assert.deepEqual(store.read('auditoria').map((row) => row.accion), ['sesion_iniciada', 'sesion_renovada']);
 });
 
 test('no acepta tokens inválidos ni cuentas sin perfil; una baja bloquea sesiones ya abiertas', async (t) => {
@@ -230,6 +240,12 @@ test('perfil edita solo nombre, teléfono y departamento; no permite autoasignar
     assert.equal((await request('/account/profile', 'PATCH', body, token)).status, 400);
   }
   assert.equal(store.read('usuarios')[0]?.rol, 'usuario');
+  const trail = store.read('auditoria').filter((row) => row.accion === 'perfil_actualizado');
+  assert.equal(trail.length, 1);
+  const detail = trail[0]?.detalle as unknown as Record<string, unknown>;
+  assert.deepEqual(detail.campos, ['nombre', 'telefono', 'departamento']);
+  assert.ok(!JSON.stringify(trail).includes('Ana María'));
+  assert.ok(!JSON.stringify(trail).includes('12345678'));
 });
 
 test('guards separan roles: administrador no hereda operaciones de agente y admiten varios roles', async (t) => {
@@ -265,6 +281,8 @@ test('logout bloquea el token presentado y solicita revocar las sesiones en Auth
   const token = provider.session(user).access_token;
   assert.equal((await request('/auth/logout', 'POST', {}, token)).status, 200);
   assert.deepEqual(provider.signedOut, [token]);
+  assert.equal(store.read('auditoria').filter((row) => row.accion === 'sesion_cerrada').length, 1);
+  assert.ok(!JSON.stringify(store.read('auditoria')).includes(token));
   assert.equal((await request('/auth/me', 'GET', undefined, token)).status, 401);
 });
 
@@ -289,6 +307,8 @@ test('recuperación no enumera correos y reset requiere una sesión válida del 
     access_token: token, refresh_token: 'refresh-ana', password: 'Nueva123!',
   })).status, 200);
   assert.deepEqual(provider.passwordChanges, ['ana']);
+  assert.equal(store.read('auditoria').filter((row) => row.accion === 'password_actualizada').length, 1);
+  assert.ok(!JSON.stringify(store.read('auditoria')).includes('Nueva123!'));
   assert.equal((await request('/auth/me', 'GET', undefined, token)).status, 401);
 });
 
@@ -322,9 +342,11 @@ test('bootstrap revierte el rol de Auth si falla el guardado JSON', async (t) =>
   await rename(path, join(directory, 'usuarios.backup'));
   const { mkdir } = await import('node:fs/promises');
   await mkdir(path);
-  await assert.rejects(service.bootstrapAdmin(user.email!), /No se pudo guardar/);
+  await assert.rejects(service.bootstrapAdmin(user.email!), StoreRecoveryError);
   assert.equal(provider.users.get(user.id)?.app_metadata.role, 'usuario');
-  assert.equal(store.read('usuarios').length, 0);
+  assert.throws(() => store.read('usuarios'), StoreRecoveryError);
+  await rename(path, join(directory, 'destino-bloqueado'));
+  assert.equal((await JsonStore.open(directory)).read('usuarios').length, 0);
 });
 
 test('adaptador Supabase verifica tokens con Auth y aísla las sesiones entre peticiones', async () => {
@@ -460,6 +482,9 @@ test('alta administrativa crea cada rol y tipo institucional en Auth y JSON sin 
     assert.equal(created.body.user.tipo_usuario, 'directivo');
     assert.equal(created.body.requires_email_confirmation, true);
     assert.equal(provider.users.get(created.body.user.auth_id)?.app_metadata.role, rol);
+    const events = store.read('auditoria').filter((row) => row.accion === 'usuario_creado' && row.id_entidad === created.body.user.id);
+    assert.equal(events.length, 1);
+    assert.equal((events[0]?.detalle as unknown as Record<string, unknown>).rol, rol);
   }
   assert.equal(store.read('usuarios').length, 4);
   assert.ok(!(await readFile(join(directory, 'usuarios.json'), 'utf8')).includes(registration.password));
@@ -507,6 +532,7 @@ test('baja lógica conserva la cuenta y bloquea login, refresh y tokens abiertos
   assert.equal(store.read('usuarios').length, 2);
   assert.equal(provider.users.has(user.id), true);
   assert.equal(provider.deleted.length, 0);
+  assert.equal(store.read('auditoria').filter((row) => row.accion === 'usuario_desactivado' && row.id_entidad === 'perfil-ana').length, 1);
   assert.equal((await request('/auth/me', 'GET', undefined, userToken)).status, 403);
   assert.equal((await request('/auth/login', 'POST', { email: user.email, password: 'Prueba123!' })).status, 403);
   assert.equal((await request('/auth/refresh', 'POST', { refresh_token: 'refresh-ana' })).status, 403);
@@ -557,10 +583,14 @@ test('alta administrativa compensa Auth si falla el disco', async (t) => {
   const { mkdir } = await import('node:fs/promises');
   await mkdir(join(directory, 'usuarios.json'));
   const result = await request('/admin/users', 'POST', { ...registration, rol: 'agente' }, token);
-  assert.equal(result.status, 500);
+  assert.equal(result.status, 503);
   assert.deepEqual(provider.deleted, ['nuevo-1']);
   assert.equal(provider.users.size, 1);
-  assert.equal(store.read('usuarios').length, 1);
+  assert.throws(() => store.read('usuarios'), StoreRecoveryError);
+  await rename(join(directory, 'usuarios.json'), join(directory, 'destino-bloqueado'));
+  const recovered = await JsonStore.open(directory);
+  assert.equal(recovered.read('usuarios').length, 1);
+  assert.equal(recovered.read('auditoria').length, 0);
 });
 
 test('un fallo de disco revierte el rol remoto antes de liberar la cola a otra escritura', async (t) => {
@@ -581,16 +611,23 @@ test('un fallo de disco revierte el rol remoto antes de liberar la cola a otra e
     await original(id, role, metadata);
   };
   let queuedRan = false;
-  const change = assert.rejects(users.update(actor, 'perfil-ana', { rol: 'agente' }), /No se pudo guardar/);
-  const queued = store.mutate('auditoria', () => {
+  const change = assert.rejects(users.update(actor, 'perfil-ana', { rol: 'agente' }), StoreRecoveryError);
+  let queuedSettled = false;
+  const queued = assert.rejects(store.mutate('auditoria', () => {
     queuedRan = true;
     assert.equal(provider.users.get(user.id)?.app_metadata.role, 'usuario');
-  });
+  }), StoreRecoveryError).then(() => { queuedSettled = true; });
   await started;
   assert.equal(queuedRan, false);
+  assert.equal(queuedSettled, false);
   release();
   await Promise.all([change, queued]);
-  assert.equal(store.read('usuarios').find((row) => row.auth_id === user.id)?.rol, 'usuario');
+  assert.equal(queuedRan, false);
+  assert.equal(provider.users.get(user.id)?.app_metadata.role, 'usuario');
+  await rename(join(directory, 'usuarios.json'), join(directory, 'destino-bloqueado'));
+  const recovered = await JsonStore.open(directory);
+  assert.equal(recovered.read('usuarios').find((row) => row.auth_id === user.id)?.rol, 'usuario');
+  assert.equal(recovered.read('auditoria').length, 0);
 });
 
 test('si Auth rechaza un cambio no se modifica el JSON y una compensación fallida se informa', async (t) => {

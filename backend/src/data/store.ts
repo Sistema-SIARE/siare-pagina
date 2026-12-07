@@ -94,42 +94,52 @@ export class JsonStore {
   }
 
   /** Transacción local con diario recuperable; nunca anidar mutaciones en su callback. */
-  transaction<K extends Collection, T>(targets: readonly K[], fn: (draft: TransactionData<K>) => T | Promise<T>): Promise<T> {
+  transaction<K extends Collection, T>(targets: readonly K[], fn: (draft: TransactionData<K>) => T | Promise<T>,
+    onFailure?: (error: unknown) => void | Promise<void>): Promise<T> {
     const operation = this.queue.then(async () => {
-      await this.ensureWritable();
-      const keys = [...new Set(targets)];
-      if (!keys.length || keys.some((key) => !collections.includes(key))) throw new Error('Colecciones de transacción inválidas.');
-      const before: Snapshots = {};
-      for (const key of keys) before[key] = structuredClone(this.read(key)) as unknown as unknown[];
-      const draft = structuredClone(before) as TransactionData<K>;
-      const result = await fn(draft);
-      const after: Snapshots = {};
-      for (const key of keys) after[key] = this.validate(key, draft[key]);
-      const journal = { version: 1 as const, state: 'prepared' as 'prepared' | 'committed', before, after };
-      // Hasta que el marcador committed se guarde, un reinicio restaura todos los before.
-      await this.writeJson('.transaction.json', journal);
-      this.journalPending = true;
       try {
-        for (const key of keys) await this.persist(key, after[key]!);
-        await this.writeJson('.transaction.json', { ...journal, state: 'committed' });
+        await this.ensureWritable();
+        return await this.commitTransaction(targets, fn);
       } catch (error) {
-        try {
-          for (const key of keys) await this.persist(key, before[key]!);
-          await this.clearJournal();
-        } catch {
-          this.recoveryRequired = true;
-          throw new StoreRecoveryError();
-        }
+        await onFailure?.(error);
         throw error;
       }
-      // Publicar las colecciones a la vez, sin await entre snapshots.
-      for (const key of keys) this.cache.set(key, freeze(after[key]!));
-      // Si no se puede limpiar, la próxima escritura lo intentará antes de modificar nada.
-      await this.clearJournal().catch(() => undefined);
-      return result;
     });
     this.queue = operation.then(() => undefined, () => undefined);
     return operation;
+  }
+
+  private async commitTransaction<K extends Collection, T>(targets: readonly K[], fn: (draft: TransactionData<K>) => T | Promise<T>): Promise<T> {
+    const keys = [...new Set(targets)];
+    if (!keys.length || keys.some((key) => !collections.includes(key))) throw new Error('Colecciones de transacción inválidas.');
+    const before: Snapshots = {};
+    for (const key of keys) before[key] = structuredClone(this.read(key)) as unknown as unknown[];
+    const draft = structuredClone(before) as TransactionData<K>;
+    const result = await fn(draft);
+    const after: Snapshots = {};
+    for (const key of keys) after[key] = this.validate(key, draft[key]);
+    const journal = { version: 1 as const, state: 'prepared' as 'prepared' | 'committed', before, after };
+    // Hasta que el marcador committed se guarde, un reinicio restaura todos los before.
+    await this.writeJson('.transaction.json', journal);
+    this.journalPending = true;
+    try {
+      for (const key of keys) await this.persist(key, after[key]!);
+      await this.writeJson('.transaction.json', { ...journal, state: 'committed' });
+    } catch (error) {
+      try {
+        for (const key of keys) await this.persist(key, before[key]!);
+        await this.clearJournal();
+      } catch {
+        this.recoveryRequired = true;
+        throw new StoreRecoveryError();
+      }
+      throw error;
+    }
+    // Publicar las colecciones a la vez, sin await entre snapshots.
+    for (const key of keys) this.cache.set(key, freeze(after[key]!));
+    // Si no se puede limpiar, la próxima escritura lo intentará antes de modificar nada.
+    await this.clearJournal().catch(() => undefined);
+    return result;
   }
 
   private async clearJournal(): Promise<void> {

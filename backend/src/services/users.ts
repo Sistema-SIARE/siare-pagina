@@ -6,6 +6,7 @@ import type { CreateUserInput, UpdateUserInput, UserFilters } from '../validator
 import type { AuthContext } from './auth.js';
 import { resolveRole } from './auth.js';
 import { HttpError } from '../utils/http.js';
+import { recordAudit } from './audit.js';
 
 const searchText = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -39,7 +40,8 @@ export class UsersService {
 
   async create(actor: AuthContext, input: CreateUserInput) {
     let createdAuthId: string | undefined;
-    const user = await this.store.mutate('usuarios', async (rows) => {
+    const user = await this.store.transaction(['usuarios', 'auditoria'], async (draft) => {
+      const rows = draft.usuarios;
       await this.authorizeWrite(actor, rows);
       if (rows.some((row) => row.correo.toLowerCase() === input.email ||
         row.matricula.toLowerCase() === input.matricula.toLowerCase())) {
@@ -61,6 +63,8 @@ export class UsersService {
         estado: 'activo', created_at: new Date().toISOString(),
       };
       rows.push(profile);
+      recordAudit(draft.auditoria, actor.profile.id, 'usuario_creado', 'usuario', profile.id,
+        { rol, tipo_usuario: input.tipo_usuario }, profile.created_at);
       return structuredClone(profile);
     }, async () => {
       if (!createdAuthId) return;
@@ -75,11 +79,14 @@ export class UsersService {
 
   async update(actor: AuthContext, id: string, input: UpdateUserInput) {
     let rollback: { id: string; role: AppRole; metadata: Record<string, unknown> } | undefined;
-    return this.store.mutate('usuarios', async (rows) => {
+    return this.store.transaction(['usuarios', 'auditoria'], async (draft) => {
+      const rows = draft.usuarios;
       await this.authorizeWrite(actor, rows);
       const current = rows.find((row) => row.id === id);
       if (!current) throw new HttpError(404, 'USUARIO_NO_ENCONTRADO', 'El usuario no existe.');
       const next = { ...current, ...input };
+      const before = { rol: current.rol, estado: current.estado };
+      const changed = Object.entries(input).some(([key, value]) => current[key as keyof Usuario] !== value);
       if (current.rol === 'administrador' && current.estado === 'activo' &&
         (next.rol !== 'administrador' || next.estado !== 'activo') &&
         !rows.some((row) => row.id !== id && row.rol === 'administrador' && row.estado === 'activo')) {
@@ -94,6 +101,9 @@ export class UsersService {
         }
       }
       Object.assign(current, next);
+      if (changed || rollback) recordAudit(draft.auditoria, actor.profile.id,
+        current.estado !== before.estado ? (current.estado === 'inactivo' ? 'usuario_desactivado' : 'usuario_reactivado') : 'usuario_actualizado',
+        'usuario', id, { campos: Object.keys(input), antes: before, despues: { rol: current.rol, estado: current.estado } });
       return structuredClone(current);
     }, async () => {
       if (!rollback) return;

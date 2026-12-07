@@ -14,6 +14,7 @@ import { AvailabilityService } from '../src/services/availability.js';
 import { ReservationsService } from '../src/services/reservations.js';
 import { InventoryService } from '../src/services/inventory.js';
 import { LoansService } from '../src/services/loans.js';
+import { ReportsService } from '../src/services/reports.js';
 import { createSupabaseStorage } from '../src/services/storage.js';
 import type { ImageStorage } from '../src/services/storage.js';
 import { createApp } from '../src/index.js';
@@ -57,7 +58,8 @@ export async function apiFixture(t: TestContext, options: { storage?: ImageStora
   const reservations = new ReservationsService(base.store, auth, availability);
   const inventory = new InventoryService(base.store, auth, resources, availability.now);
   const loans = new LoansService(base.store, auth, inventory, options.returnDamagedToAvailable ?? config.returnDamagedToAvailable);
-  const app = createApp(config, auth, new UsersService(base.store, provider), resources, reservations, loans);
+  const reports = new ReportsService(base.store, config.timeZone, availability.now);
+  const app = createApp(config, auth, new UsersService(base.store, provider), resources, reservations, loans, reports);
   const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
     const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
   });
@@ -74,6 +76,6 @@ export async function apiFixture(t: TestContext, options: { storage?: ImageStora
     }) });
     return { status: response.status, headers: response.headers, body: await response.json() as Record<string, any> };
   };
-  return { ...base, identities, config, auth, resources, availability, reservations, inventory, loans, request,
+  return { ...base, identities, config, auth, resources, availability, reservations, inventory, loans, reports, request,
     actor: await auth.authenticate('administrador'), url };
 }

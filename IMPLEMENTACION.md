@@ -12,8 +12,8 @@ existentes se crearán cuando corresponda a su fase.
 3. Usuarios institucionales: completado, commit `3a8f5cd`.
 4. Recursos, categorías e imágenes: completado, commit `30a762f`.
 5. Disponibilidad y reservas de espacios: completado, commit `3ff6e59`.
-6. Préstamos, inventario y devoluciones: implementado con autorización del usuario; pendiente de autorización para avanzar al paso 7.
-7. Reportes y auditoría: pendiente.
+6. Préstamos, inventario y devoluciones: completado, commit `ddb34b1`.
+7. Reportes y auditoría: implementado con autorización del usuario; pendiente de autorización para avanzar al paso 8.
 8. Docker, configuración y documentación final: pendiente.
 
 ## Frontend

@@ -6,6 +6,7 @@ import type { ImageStorage, StoredImage } from './storage.js';
 import { validateImage } from './storage.js';
 import type { CreateCategoryInput, CreateResourceInput, ResourceFilters, UpdateCategoryInput, UpdateResourceInput } from '../validators/resources.js';
 import { HttpError } from '../utils/http.js';
+import { recordAudit } from './audit.js';
 
 const normalized = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -56,19 +57,22 @@ export class ResourcesService {
   }
 
   async createResource(actor: AuthContext, input: CreateResourceInput) {
-    return this.store.mutate('recursos', async (rows) => {
+    return this.store.transaction(['recursos', 'auditoria'], async (draft) => {
+      const rows = draft.recursos;
       await this.authorize(actor);
       this.categoryFor(input.id_categoria, input.tipo);
       const timestamp = new Date().toISOString();
       const resource: Recurso = { ...input, id: randomUUID(), cantidad_disponible: input.cantidad_total,
         imagen_url: null, created_at: timestamp, updated_at: timestamp };
       rows.push(resource);
+      recordAudit(draft.auditoria, actor.profile.id, 'recurso_creado', 'recurso', resource.id, { estado_actual: resource.estado }, timestamp);
       return structuredClone(resource);
     });
   }
 
   async updateResource(actor: AuthContext, id: string, input: UpdateResourceInput) {
-    return this.store.mutate('recursos', async (rows) => {
+    return this.store.transaction(['recursos', 'auditoria'], async (draft) => {
+      const rows = draft.recursos;
       await this.authorize(actor);
       const current = rows.find((row) => row.id === id);
       if (!current) throw new HttpError(404, 'RECURSO_NO_ENCONTRADO', 'El recurso no existe.');
@@ -80,20 +84,27 @@ export class ResourcesService {
         ['pendiente', 'aprobada', 'en_curso'].includes(row.estado) && row.asistentes_estimados > input.capacidad)) {
         throw new HttpError(409, 'CAPACIDAD_EN_USO', 'La capacidad no puede ser menor a la de las reservas activas.');
       }
+      const previous = current.estado;
       Object.assign(current, input, { updated_at: new Date().toISOString() });
+      recordAudit(draft.auditoria, actor.profile.id, 'recurso_actualizado', 'recurso', id,
+        { campos: Object.keys(input), estado_anterior: previous, estado_actual: current.estado }, current.updated_at);
       return structuredClone(current);
     });
   }
 
   async deactivateResource(actor: AuthContext, id: string) {
-    return this.store.mutate('recursos', async (rows) => {
+    return this.store.transaction(['recursos', 'auditoria'], async (draft) => {
+      const rows = draft.recursos;
       await this.authorize(actor);
       const current = rows.find((row) => row.id === id);
       if (!current) throw new HttpError(404, 'RECURSO_NO_ENCONTRADO', 'El recurso no existe.');
       this.ensureNoActiveUse(id);
+      const previous = current.estado;
       current.activo = false;
       current.estado = 'inactivo';
       current.updated_at = new Date().toISOString();
+      recordAudit(draft.auditoria, actor.profile.id, 'recurso_retirado', 'recurso', id,
+        { estado_anterior: previous, estado_actual: 'inactivo' }, current.updated_at);
       return structuredClone(current);
     });
   }
@@ -112,33 +123,41 @@ export class ResourcesService {
   }
 
   async createCategory(actor: AuthContext, input: CreateCategoryInput) {
-    return this.store.mutate('categorias', async (rows) => {
+    return this.store.transaction(['categorias', 'auditoria'], async (draft) => {
+      const rows = draft.categorias;
       await this.authorize(actor);
       this.validateCategory(input);
       const category: Categoria = { id: randomUUID(), ...input };
       rows.push(category);
+      recordAudit(draft.auditoria, actor.profile.id, 'categoria_creada', 'categoria', category.id, {});
       return structuredClone(category);
     });
   }
 
   async updateCategory(actor: AuthContext, id: string, input: UpdateCategoryInput) {
-    return this.store.mutate('categorias', async (rows) => {
+    return this.store.transaction(['categorias', 'auditoria'], async (draft) => {
+      const rows = draft.categorias;
       await this.authorize(actor);
       const category = rows.find((row) => row.id === id);
       if (!category) throw new HttpError(404, 'CATEGORIA_NO_ENCONTRADA', 'La categoría no existe.');
       this.validateCategory(input, id);
+      const previous = category.activo ? 'activo' : 'inactivo';
       Object.assign(category, input);
+      recordAudit(draft.auditoria, actor.profile.id, 'categoria_actualizada', 'categoria', id,
+        { campos: Object.keys(input), estado_anterior: previous, estado_actual: category.activo ? 'activo' : 'inactivo' });
       return structuredClone(category);
     });
   }
 
   async deactivateCategory(actor: AuthContext, id: string) {
-    return this.store.mutate('categorias', async (rows) => {
+    return this.store.transaction(['categorias', 'auditoria'], async (draft) => {
+      const rows = draft.categorias;
       await this.authorize(actor);
       const category = rows.find((row) => row.id === id);
       if (!category) throw new HttpError(404, 'CATEGORIA_NO_ENCONTRADA', 'La categoría no existe.');
       this.validateCategory({ nombre: category.nombre, tipo: category.tipo, activo: false }, id);
       category.activo = false;
+      recordAudit(draft.auditoria, actor.profile.id, 'categoria_retirada', 'categoria', id, { estado_actual: 'inactivo' });
       return structuredClone(category);
     });
   }
@@ -147,7 +166,8 @@ export class ResourcesService {
     const image = validateImage(file.buffer, file.mimetype);
     let uploaded: StoredImage | undefined;
     let previous: string | null = null;
-    const resource = await this.store.mutate('recursos', async (rows) => {
+    const resource = await this.store.transaction(['recursos', 'auditoria'], async (draft) => {
+      const rows = draft.recursos;
       await this.authorize(actor);
       const current = rows.find((row) => row.id === id);
       if (!current) throw new HttpError(404, 'RECURSO_NO_ENCONTRADO', 'El recurso no existe.');
@@ -155,6 +175,7 @@ export class ResourcesService {
       uploaded = await this.storage.upload(id, image);
       current.imagen_url = uploaded.url;
       current.updated_at = new Date().toISOString();
+      recordAudit(draft.auditoria, actor.profile.id, 'imagen_recurso_actualizada', 'recurso', id, {}, current.updated_at);
       return structuredClone(current);
     }, async () => {
       if (!uploaded) return;

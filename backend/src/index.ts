@@ -23,12 +23,13 @@ import { agenteRoutes } from './routes/agente.js';
 import { InventoryService } from './services/inventory.js';
 import { LoansService } from './services/loans.js';
 import { loanRoutes } from './routes/loans.js';
+import { ReportsService } from './services/reports.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { HttpError } from './utils/http.js';
 import { emailSchema } from './validators/auth.js';
 
 export function createApp(config: AppConfig, service: AuthService, users: UsersService, resources: ResourcesService,
-  reservations: ReservationsService, loans: LoansService) {
+  reservations: ReservationsService, loans: LoansService, reports: ReportsService) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -41,7 +42,7 @@ export function createApp(config: AppConfig, service: AuthService, users: UsersS
   app.get('/health', (_req, res) => { res.json({ status: 'ok' }); });
   app.use('/auth', authRoutes(service));
   app.use('/account', accountRoutes(service));
-  app.use('/admin', adminRoutes(service, users, resources));
+  app.use('/admin', adminRoutes(service, users, resources, reports));
   app.use(resourceRoutes(resources, reservations.availability, loans.inventory));
   app.use('/reservations', reservationRoutes(service, reservations));
   app.use('/loans', loanRoutes(service, loans));
@@ -67,7 +68,8 @@ async function main(): Promise<void> {
   const reservations = new ReservationsService(store, service, availability);
   const inventory = new InventoryService(store, service, resources);
   const loans = new LoansService(store, service, inventory, config.returnDamagedToAvailable);
-  const server = createApp(config, service, new UsersService(store, provider), resources, reservations, loans).listen(config.port, '127.0.0.1', () => {
+  const reports = new ReportsService(store, config.timeZone);
+  const server = createApp(config, service, new UsersService(store, provider), resources, reservations, loans, reports).listen(config.port, '127.0.0.1', () => {
     console.log(`API SIARE: http://127.0.0.1:${config.port}`);
   });
   server.on('error', () => { console.error('No se pudo iniciar la API; revisa el puerto configurado.'); process.exitCode = 1; });

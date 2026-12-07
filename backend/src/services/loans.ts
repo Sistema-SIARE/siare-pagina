@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { JsonStore } from '../data/store.js';
 import type { DeepReadonly, Prestamo } from '../types/domain.js';
 import type { AuthContext, AuthService } from './auth.js';
-import { allocatedUnits, InventoryService, recordInventoryAction } from './inventory.js';
+import { allocatedUnits, InventoryService } from './inventory.js';
+import { recordAudit } from './audit.js';
 import type { AuthorizeLoanInput, CreateLoanInput, ReturnLoanInput } from '../validators/loans.js';
 import { HttpError } from '../utils/http.js';
 
@@ -56,7 +57,8 @@ export class LoansService {
   }
 
   async create(actor: AuthContext, input: CreateLoanInput) {
-    const loan = await this.store.mutate('prestamos', async (rows) => {
+    const loan = await this.store.transaction(['prestamos', 'auditoria'], async (draft) => {
+      const rows = draft.prestamos;
       const current = await this.authenticate(actor);
       this.dates(input.fecha_salida, input.fecha_devolucion_esperada);
       this.inventory.assertAvailable(input.items, input.fecha_salida, input.fecha_devolucion_esperada, rows, this.store.read('recursos'));
@@ -67,19 +69,24 @@ export class LoansService {
         receptor_nombre: null, receptor_matricula: null, receptor_correo: null, estado: 'pendiente',
         condicion_devolucion: null, observaciones_devolucion: null, motivo_rechazo: null, created_at: timestamp, updated_at: timestamp };
       rows.push(row);
+      recordAudit(draft.auditoria, current.profile.id, 'prestamo_solicitado', 'prestamo', row.id,
+        { items: row.items.map((item) => ({ ...item })) }, timestamp);
       return structuredClone(row);
     });
     return this.view(loan);
   }
 
   async cancelMine(actor: AuthContext, id: string) {
-    const loan = await this.store.mutate('prestamos', async (rows) => {
+    const loan = await this.store.transaction(['prestamos', 'auditoria'], async (draft) => {
+      const rows = draft.prestamos;
       const current = await this.authenticate(actor);
       const row = rows.find((item) => item.id === id);
       if (!row) throw new HttpError(404, 'PRESTAMO_NO_ENCONTRADO', 'El préstamo no existe.');
       if (row.id_usuario !== current.profile.id) throw new HttpError(403, 'SIN_PERMISO', 'Solo puedes cancelar tu propia solicitud pendiente.');
       if (row.estado !== 'pendiente') throw new HttpError(409, 'TRANSICION_INVALIDA', 'Solo puedes cancelar préstamos pendientes.');
       row.estado = 'cancelado'; row.updated_at = this.inventory.now().toISOString();
+      recordAudit(draft.auditoria, current.profile.id, 'prestamo_cancelado', 'prestamo', row.id,
+        { estado_anterior: 'pendiente', estado_actual: 'cancelado' }, row.updated_at);
       return structuredClone(row);
     });
     return this.view(loan);
@@ -107,7 +114,7 @@ export class LoansService {
       Object.assign(row, input, { fecha_salida: new Date(input.fecha_salida).toISOString(),
         fecha_devolucion_esperada: new Date(input.fecha_devolucion_esperada).toISOString(),
         estado: 'autorizado', id_agente: current.profile.id, updated_at: timestamp });
-      recordInventoryAction(draft.auditoria, current.profile.id, 'prestamo_autorizado', 'prestamo', id,
+      recordAudit(draft.auditoria, current.profile.id, 'prestamo_autorizado', 'prestamo', id,
         { items: row.items.map((item) => ({ ...item })) }, timestamp);
       return structuredClone(row);
     });
@@ -115,12 +122,15 @@ export class LoansService {
   }
 
   async reject(actor: AuthContext, id: string, reason: string) {
-    const loan = await this.store.mutate('prestamos', async (rows) => {
+    const loan = await this.store.transaction(['prestamos', 'auditoria'], async (draft) => {
+      const rows = draft.prestamos;
       const current = await this.inventory.requireAgent(actor);
       this.find(rows, id);
       const row = rows.find((item) => item.id === id)!;
       if (row.estado !== 'pendiente') throw new HttpError(409, 'TRANSICION_INVALIDA', 'Solo se pueden rechazar solicitudes pendientes.');
       Object.assign(row, { estado: 'rechazado', motivo_rechazo: reason, id_agente: current.profile.id, updated_at: this.inventory.now().toISOString() });
+      recordAudit(draft.auditoria, current.profile.id, 'prestamo_rechazado', 'prestamo', row.id,
+        { estado_anterior: 'pendiente', estado_actual: 'rechazado' }, row.updated_at);
       return structuredClone(row);
     });
     return this.view(loan);
@@ -138,7 +148,7 @@ export class LoansService {
       if (Date.parse(row.fecha_salida) > this.inventory.now().getTime()) throw new HttpError(409, 'ENTREGA_ANTICIPADA', 'La fecha de salida todavía no llega.');
       for (const item of row.items) this.inventory.equipment(item.id_recurso, this.store.read('recursos'));
       row.estado = 'entregado'; row.updated_at = this.inventory.now().toISOString();
-      recordInventoryAction(draft.auditoria, current.profile.id, 'prestamo_entregado', 'prestamo', id, {}, row.updated_at);
+      recordAudit(draft.auditoria, current.profile.id, 'prestamo_entregado', 'prestamo', id, {}, row.updated_at);
       return structuredClone(row);
     });
     return this.view(loan);
@@ -158,7 +168,7 @@ export class LoansService {
         }
         resource.cantidad_disponible += item.cantidad; resource.updated_at = row.updated_at;
       }
-      recordInventoryAction(draft.auditoria, current.profile.id, 'prestamo_cancelado_por_agente', 'prestamo', id, {}, row.updated_at);
+      recordAudit(draft.auditoria, current.profile.id, 'prestamo_cancelado_por_agente', 'prestamo', id, {}, row.updated_at);
       return structuredClone(row);
     });
     return this.view(loan);
@@ -187,7 +197,7 @@ export class LoansService {
         if (damaged) resource.estado = 'mantenimiento';
         resource.updated_at = now.toISOString();
       }
-      recordInventoryAction(draft.auditoria, current.profile.id, 'prestamo_devuelto', 'prestamo', id,
+      recordAudit(draft.auditoria, current.profile.id, 'prestamo_devuelto', 'prestamo', id,
         { condicion_devolucion: input.condicion_devolucion, reintegrado: !damaged || this.returnDamagedToAvailable }, now.toISOString());
       return structuredClone(row);
     });

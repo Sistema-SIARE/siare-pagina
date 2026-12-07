@@ -9,11 +9,17 @@ import type { ResourcesService } from '../services/resources.js';
 import { createCategorySchema, createResourceSchema, resourceFiltersSchema, resourceIdSchema,
   updateCategorySchema, updateResourceSchema } from '../validators/resources.js';
 import { uploadImage } from '../middleware/upload.js';
+import type { ReportsService } from '../services/reports.js';
+import { auditQuerySchema, reportRangeSchema } from '../validators/reports.js';
 
-export function adminRoutes(auth: AuthService, users: UsersService, resources: ResourcesService): Router {
+export function adminRoutes(auth: AuthService, users: UsersService, resources: ResourcesService, reports: ReportsService): Router {
   const router = Router();
   router.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
   router.use(requireAuth(auth), requireRole('administrador'));
+  router.get('/stats', (req, res) => { res.json(reports.stats(req.auth!)); });
+  router.get('/reports/usage', (req, res) => { res.json(reports.usage(req.auth!, reportRangeSchema.parse(req.query))); });
+  router.get('/reports/loans', (req, res) => { res.json(reports.loans(req.auth!, reportRangeSchema.parse(req.query))); });
+  router.get('/audit', (req, res) => { res.json(reports.audit(req.auth!, auditQuerySchema.parse(req.query))); });
   router.get('/users', (req, res) => { res.json({ users: users.list(req.auth!, userFiltersSchema.parse(req.query)) }); });
   router.post('/users', asyncRoute(async (req, res) => {
     res.status(201).json(await users.create(req.auth!, createUserSchema.parse(req.body)));

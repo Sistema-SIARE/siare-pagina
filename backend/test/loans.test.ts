@@ -246,6 +246,7 @@ test('un fallo entre archivos no publica el préstamo ni stock parciales y se re
   const { create, authorize, first, directory, store } = await setup(t);
   const id = (await create()).body.loan.id as string;
   const beforeStock = store.read('recursos').find((row) => row.id === first.id)!.cantidad_disponible;
+  const beforeAudit = store.read('auditoria').length;
   await rename(join(directory, 'recursos.json'), join(directory, 'recursos.backup'));
   await mkdir(join(directory, 'recursos.json'));
   const result = await authorize(id);
@@ -256,7 +257,7 @@ test('un fallo entre archivos no publica el préstamo ni stock parciales y se re
   const recovered = await JsonStore.open(directory);
   assert.equal(recovered.read('prestamos')[0]?.estado, 'pendiente');
   assert.equal(recovered.read('recursos').find((row) => row.id === first.id)?.cantidad_disponible, beforeStock);
-  assert.equal(recovered.read('auditoria').length, 0);
+  assert.equal(recovered.read('auditoria').length, beforeAudit);
   assert.ok(!(await readdir(directory)).includes('.transaction.json'));
 });
 

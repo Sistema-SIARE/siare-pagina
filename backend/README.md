@@ -1,9 +1,9 @@
-# Backend SIARE — pasos 1 a 6
+# Backend SIARE — pasos 1 a 7
 
-Implementados los primeros seis pasos de `plan-backend.md`: tipos de dominio, store
+Implementados los primeros siete pasos de `plan-backend.md`: tipos de dominio, store
 JSON, repositorios, seed, API HTTP, autenticación, permisos por rol, perfil institucional
 y gestión administrativa de usuarios, recursos, categorías e imágenes, disponibilidad
-y reservas de espacios, préstamos de equipos, inventario y devoluciones.
+y reservas de espacios, préstamos de equipos, inventario, devoluciones, reportes y auditoría.
 El proyecto recibido es una demo HTML/JavaScript/Python; no contiene el backend
 Express ni la base React que los planes dan por existentes.
 
@@ -373,8 +373,96 @@ no pretende reconstruir un historial de existencias pasadas.
 
 Las autorizaciones, entregas, cancelaciones autorizadas, devoluciones y ajustes registran
 auditoría de movimientos sin incluir contraseñas, tokens ni correos. Los reportes y la
-auditoría general de las otras operaciones se completarán en el paso 7. Estas rutas aún
+auditoría general de las otras operaciones se describen en el paso 7. Estas rutas aún
 no están conectadas a la interfaz de la demo.
+
+## Reportes y auditoría general — paso 7
+
+Las cuatro rutas siguientes son **solo para un administrador activo**, con Bearer y
+`Cache-Control: no-store`. No dan al administrador permisos operativos del agente.
+
+| Método y ruta | Resultado |
+|---|---|
+| `GET /admin/stats` | Totales actuales de perfiles, recursos, reservas y préstamos, con estados y vencidos |
+| `GET /admin/reports/usage?desde=YYYY-MM-DD&hasta=YYYY-MM-DD` | Demanda de espacios, horas confirmadas, estados y horas pico |
+| `GET /admin/reports/loans?desde=YYYY-MM-DD&hasta=YYYY-MM-DD` | Estados de préstamos y equipos más solicitados por unidades |
+| `GET /admin/audit` | Historial de acciones con filtros y paginación |
+
+Los reportes requieren ambas fechas, inclusivas, en orden, con máximo 366 días. Usan
+`TIME_ZONE` y devuelven `generado_en` y el periodo consultado. Las estadísticas generales
+no tienen filtro de fechas. Los cálculos se hacen desde snapshots JSON en memoria.
+Un rango sin datos devuelve ceros y listas vacías. Los recursos retirados conservan su
+presencia en los reportes históricos, con su nombre e identificador.
+
+### Significado de las métricas
+
+- **Usuarios:** perfiles locales por rol y estado. **Recursos:** total de registros,
+  espacios y equipos; `activos` cuenta los publicados de categorías activas, incluyendo
+  mantenimiento. No significa disponibilidad por horario.
+- **Uso:** selecciona reservas por su campo `fecha`, independientemente de cuándo se
+  crearon. `por_estado` y `por_espacio` cuentan sus estados actuales.
+- `horas_solicitadas` suma duración programada de todas esas solicitudes, incluidas
+  pendientes, canceladas y rechazadas. `horas_confirmadas` solo suma las actualmente
+  aprobadas, en curso o finalizadas. No son horas medidas de uso físico.
+- `horas_pico` reparte los minutos confirmados en intervalos horarios, contando
+  correctamente reservas como 09:45–10:15. Suma días y espacios del periodo, de modo
+  que puede superar 60 minutos por franja. Se ordena por minutos, de mayor a menor.
+- **Préstamos:** selecciona por la fecha institucional de `fecha_salida`, no por fecha
+  UTC ni por creación. Es una cohorte de salidas: no incluye todas las operaciones que
+  pudieran solaparse con el periodo si salieron antes.
+- `activos` son autorizados o entregados. `vencidos` es el subconjunto activo cuya
+  devolución esperada ya llegó; no se cuenta como un estado adicional. `devueltos`
+  cuenta los cerrados en ese estado, aunque se hayan devuelto con retraso.
+- `equipos_mas_solicitados` suma unidades pedidas en todos los estados y cuenta las
+  solicitudes de cada equipo. Incluye demanda rechazada/cancelada. Las unidades
+  autorizadas agrupan estados actualmente autorizado, entregado o devuelto; las
+  devueltas solo el último. No reconstruye antiguas autorizaciones canceladas.
+
+Los reportes agregados no devuelven nombres de solicitantes, receptores, correos,
+matrículas, observaciones ni motivos. La exportación CSV opcional de la interfaz no
+añade un endpoint en esta fase; los datos se entregan como JSON.
+
+### Consulta y cobertura de auditoría
+
+`GET /admin/audit` acepta filtros exactos `accion`, `entidad`, `id_usuario`, `id_entidad`,
+un periodo opcional con `desde` y `hasta` juntos (hasta 366 días), `page` desde 1 y `limit`
+de 1 a 200 (por defecto 50). Devuelve `{ events: [...], pagination: { page, limit, total,
+pages } }`. Ordena por instante real descendente y por ID para desempatar, incluso
+si un registro importado contiene un offset distinto. Las fechas de filtro son locales
+a la institución. No hay rutas de alta, edición o borrado de auditoría.
+
+Cada evento guarda actor local, acción, entidad, ID afectado, instante y detalle
+operativo permitido. Se registra:
+
+- Registro público, alta administrativa, cambios de rol/tipo/estado y bajas/reactivaciones.
+- Actualización del perfil propio y configuración del primer administrador.
+- Inicio, renovación y cierre de sesión y cambio de contraseña confirmados.
+- Alta, edición y retiro de recursos/categorías y actualización de imagen.
+- Solicitud, cancelación y cambios de estado de reservas y préstamos.
+- Autorizaciones, entregas, devoluciones y ajustes de inventario, conservando los
+  eventos existentes del paso 6 sin generar un segundo evento para el mismo movimiento.
+
+El detalle usa una lista permitida: campos modificados, estados/roles, cantidades,
+IDs de equipos y condición de devolución. También valida estructuras anidadas y descarta
+claves no previstas. No copia valores personales, cuerpos de peticiones, imágenes,
+URLs de Storage, correos, contraseñas ni tokens. Los campos modificados pueden figurar
+por su nombre (por ejemplo `telefono`), sin su valor. El rechazo conserva su motivo en
+el registro privado de la solicitud, no en auditoría.
+
+Las operaciones locales se guardan **junto con su evento** mediante `transaction`.
+Los intentos rechazados y las operaciones no confirmadas no aparecen como cambios
+exitosos. Una baja de usuario que ya estaba inactivo no agrega otro evento de baja.
+Las lecturas de reportes/auditoría tampoco generan eventos para evitar alterar su propia
+consulta. No se reconstruyen hechos anteriores ni se auditan cambios manuales a archivos
+o el seed de configuración. El historial es de solo lectura por API; el JSON no es un
+registro criptográfico contra alteraciones de alguien con acceso al sistema de archivos.
+
+Auth y Storage siguen siendo servicios externos: el diario local no los convierte en
+una transacción distribuida. Las altas y cambios de rol conservan su compensación antes
+de liberar la cola si falla el guardado local. Si falla la auditoría de una operación ya
+realizada en Auth (por ejemplo cambio de contraseña o cierre de sesión), la API informa
+el error; esa operación externa puede haberse realizado. En login/renovación se revoca
+la sesión recién emitida si no se pudo registrar la auditoría.
 
 ## Contrato de persistencia
 
@@ -396,6 +484,9 @@ no están conectadas a la interfaz de la demo.
 - `transaction([...colecciones], callback)` valida todos los borradores y coordina
   préstamos, recursos y auditoría bajo ese mismo mutex. Las colecciones se publican
   juntas en caché únicamente tras confirmar el guardado.
+- También admite un callback de compensación que se ejecuta ante fallos antes de
+  liberar la cola, incluso cuando el error impide iniciar la escritura. Se utiliza
+  para limpiar identidades/imágenes externas o revertir cambios de rol.
 
 Las transacciones utilizan temporalmente `data/.transaction.json`: es un **diario de
 recuperación**, no una caché ni una base de datos. Guarda snapshots anteriores y nuevos.
@@ -450,6 +541,13 @@ autorizaciones simultáneas, protección de inventario, entrega, cancelación, d
 devoluciones simultáneas sin doble reintegro. Incluye errores reales de disco y escenarios
 de diario preparado/confirmado para verificar que, al reiniciar, se restaure el préstamo,
 el inventario y la auditoría coherentes. No necesita SQL ni nuevas dependencias.
+
+La fase 7 verifica métricas con estados y duraciones parciales, límites y filtros de
+fechas, agrupaciones históricas, vencidos, salidas por fecha institucional, periodos
+vacíos, permisos de reportes y paginación estable de auditoría. Comprueba el descarte
+de secretos en detalles anidados, los eventos de sesiones/perfiles/usuarios y la
+recuperación conjunta de un cambio con su registro. La validación sigue usando Auth
+simulado; falta probar la conexión con las cuentas reales de Supabase.
 
 Desde la raíz del repositorio, `python -m unittest test_server.py` comprueba que la
 demo no exponga los archivos privados y que los recursos públicos sigan funcionando.

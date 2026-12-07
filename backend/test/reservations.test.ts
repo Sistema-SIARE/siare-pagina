@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { apiFixture } from './helpers.js';
-import { JsonStore } from '../src/data/store.js';
+import { JsonStore, StoreRecoveryError } from '../src/data/store.js';
 import { createReservationSchema } from '../src/validators/reservations.js';
 import { HttpError } from '../src/utils/http.js';
 
@@ -241,18 +241,21 @@ test('cuentas inactivas y permisos retirados mientras una operación espera no p
   assert.equal(result.body.error.code, 'SOLICITANTE_INACTIVO');
 });
 
-test('un fallo al guardar no publica ni nuevas reservas ni aprobaciones en caché o calendario', async (t) => {
+test('un fallo al guardar bloquea nuevas operaciones y restaura reserva y auditoría sin aprobación al reiniciar', async (t) => {
   const { request, resource, input, directory, store } = await setup(t);
   const id = (await request('/reservations', 'POST', input, 'usuario')).body.reservation.id as string;
   await rename(join(directory, 'reservas.json'), join(directory, 'reservas.backup'));
   await mkdir(join(directory, 'reservas.json'));
-  assert.equal((await request(`/agente/reservations/${id}/status`, 'PATCH', { estado: 'aprobada' }, 'agente')).status, 500);
-  assert.equal((await request('/reservations', 'POST', { ...input, hora_inicio: '13:00', hora_fin: '14:00' }, 'usuario')).status, 500);
-  assert.equal(store.read('reservas').length, 1);
-  assert.equal(store.read('reservas')[0]?.estado, 'pendiente');
-  assert.equal(store.read('reservas')[0]?.revisado_por, null);
+  assert.equal((await request(`/agente/reservations/${id}/status`, 'PATCH', { estado: 'aprobada' }, 'agente')).status, 503);
+  assert.equal((await request('/reservations', 'POST', { ...input, hora_inicio: '13:00', hora_fin: '14:00' }, 'usuario')).status, 503);
+  assert.throws(() => store.read('reservas'), StoreRecoveryError);
   const day = await request(`/resources/${resource.id}/availability?fecha=${date}`);
-  assert.equal(day.body.franjas.find((row: any) => row.hora_inicio === '10:00').estado, 'en_revision');
-  assert.equal(day.body.franjas.find((row: any) => row.hora_inicio === '13:00').estado, 'libre');
+  assert.equal(day.status, 503);
+  await rename(join(directory, 'reservas.json'), join(directory, 'destino-bloqueado'));
+  const recovered = await JsonStore.open(directory);
+  assert.equal(recovered.read('reservas').length, 1);
+  assert.equal(recovered.read('reservas')[0]?.estado, 'pendiente');
+  assert.equal(recovered.read('reservas')[0]?.revisado_por, null);
+  assert.equal(recovered.read('auditoria').filter((row) => row.accion === 'reserva_aprobada').length, 0);
   assert.equal(JSON.parse(await readFile(join(directory, 'reservas.backup'), 'utf8')).length, 1);
 });

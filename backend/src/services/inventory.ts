@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { JsonStore } from '../data/store.js';
-import type { Auditoria, DeepReadonly, JsonValue, Prestamo, Recurso } from '../types/domain.js';
+import type { DeepReadonly, Prestamo, Recurso } from '../types/domain.js';
+import { recordAudit } from './audit.js';
 import type { AuthContext, AuthService } from './auth.js';
 import type { ResourcesService } from './resources.js';
 import type { InventoryInput } from '../validators/loans.js';
@@ -11,12 +11,6 @@ type Resources = readonly DeepReadonly<Recurso>[];
 export const isAllocated = (loan: DeepReadonly<Prestamo>) => loan.estado === 'autorizado' || loan.estado === 'entregado';
 export const allocatedUnits = (id: string, loans: Loans) => loans.filter(isAllocated)
   .reduce((sum, loan) => sum + (loan.items.find((item) => item.id_recurso === id)?.cantidad ?? 0), 0);
-
-export function recordInventoryAction(rows: Auditoria[], userId: string, action: string, entity: string,
-  entityId: string, detail: Record<string, JsonValue>, timestamp: string): void {
-  rows.push({ id: randomUUID(), id_usuario: userId, accion: action, entidad: entity,
-    id_entidad: entityId, detalle: detail, created_at: timestamp });
-}
 
 export class InventoryService {
   constructor(private readonly store: JsonStore, private readonly auth: AuthService,
@@ -111,7 +105,7 @@ export class InventoryService {
         throw new HttpError(409, 'INVENTARIO_COMPROMETIDO', 'El ajuste dejaría solicitudes o préstamos sin existencias suficientes.');
       }
       Object.assign(resource, next, { updated_at: this.now().toISOString() });
-      recordInventoryAction(draft.auditoria, current.profile.id, 'inventario_ajustado', 'recurso', id,
+      recordAudit(draft.auditoria, current.profile.id, 'inventario_ajustado', 'recurso', id,
         { antes: before, despues: { cantidad_total: resource.cantidad_total, cantidad_disponible: resource.cantidad_disponible, estado: resource.estado } }, resource.updated_at);
       return structuredClone(resource);
     });

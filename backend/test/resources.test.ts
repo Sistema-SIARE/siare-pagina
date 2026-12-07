@@ -9,6 +9,7 @@ import type { ImageStorage, ValidatedImage } from '../src/services/storage.js';
 import { HttpError } from '../src/utils/http.js';
 import { createCategorySchema, createResourceSchema } from '../src/validators/resources.js';
 import { apiFixture, testApiConfig as config } from './helpers.js';
+import { JsonStore, StoreRecoveryError } from '../src/data/store.js';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X9sAAAAASUVORK5CYII=', 'base64');
 const equipment = { nombre: 'Proyector de prueba', descripcion: 'Equipo para exposiciones', tipo: 'equipo',
@@ -213,9 +214,13 @@ test('Storage no disponible conserva la imagen; un fallo de disco elimina la rec
   storage.failUpload = false;
   await rename(join(directory, 'recursos.json'), join(directory, 'recursos.backup'));
   await mkdir(join(directory, 'recursos.json'));
-  assert.equal((await request(path, 'POST', form(), 'administrador')).status, 500);
+  assert.equal((await request(path, 'POST', form(), 'administrador')).status, 503);
   assert.equal(storage.files.size, 1);
-  assert.equal(store.read('recursos')[0]?.imagen_url, original.body.resource.imagen_url);
+  assert.throws(() => store.read('recursos'), StoreRecoveryError);
+  await rename(join(directory, 'recursos.json'), join(directory, 'destino-bloqueado'));
+  const recovered = await JsonStore.open(directory);
+  assert.equal(recovered.read('recursos')[0]?.imagen_url, original.body.resource.imagen_url);
+  assert.equal(recovered.read('auditoria').filter((row) => row.accion === 'imagen_recurso_actualizada').length, 1);
   const preserved = JSON.parse(await readFile(join(directory, 'recursos.backup'), 'utf8')) as { imagen_url: string }[];
   assert.equal(preserved[0]?.imagen_url, original.body.resource.imagen_url);
 });
