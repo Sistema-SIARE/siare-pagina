@@ -13,6 +13,7 @@ export const USER_TYPE_LABEL: Record<TipoUsuario, string> = {
 };
 
 export interface AuthUser {
+  can_manage_catalog?: boolean;
   id: string;
   email: string;
   role: Role;

@@ -15,7 +15,12 @@ import { auditQuerySchema, reportRangeSchema } from '../validators/reports.js';
 export function adminRoutes(auth: AuthService, users: UsersService, resources: ResourcesService, reports: ReportsService): Router {
   const router = Router();
   router.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
-  router.use(requireAuth(auth), requireRole('administrador'));
+  router.use(requireAuth(auth));
+  router.use((req, res, next) => {
+    const catalog = /^\/(resources|categories)(\/|$)/.test(req.path);
+    if (catalog && req.auth?.user.can_manage_catalog) return next();
+    return requireRole('administrador')(req, res, next);
+  });
   router.get('/stats', (req, res) => { res.json(reports.stats(req.auth!)); });
   router.get('/reports/usage', (req, res) => { res.json(reports.usage(req.auth!, reportRangeSchema.parse(req.query))); });
   router.get('/reports/loans', (req, res) => { res.json(reports.loans(req.auth!, reportRangeSchema.parse(req.query))); });

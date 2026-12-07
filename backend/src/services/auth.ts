@@ -13,6 +13,7 @@ export function resolveRole(value: unknown): AppRole {
 }
 
 export interface AuthUser {
+  can_manage_catalog?: boolean;
   id: string;
   email: string;
   role: AppRole;
@@ -34,7 +35,7 @@ export class AuthService {
     if (!profile) throw new HttpError(403, 'PERFIL_NO_REGISTRADO', 'La cuenta no tiene un perfil institucional.');
     this.assertActive(profile);
     return { profile, accessToken, user: { id: profile.id, email: identity.email ?? profile.correo,
-      role: resolveRole(identity.app_metadata.role), tipo_usuario: profile.tipo_usuario } };
+      role: resolveRole(identity.app_metadata.role), ...(identity.app_metadata.can_manage_catalog === true ? { can_manage_catalog: true } : {}), tipo_usuario: profile.tipo_usuario } };
   }
 
   private assertActive(profile: DeepReadonly<Usuario>): void {

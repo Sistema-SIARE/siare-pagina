@@ -51,6 +51,7 @@ function Navigation({ close, navLabel = 'Navegación principal' }: { close?: () 
           <area.icon size={20} aria-hidden="true" />{area.label}
         </NavLink>
         {user?.role === 'agente' && <>
+          {user.can_manage_catalog && <NavLink to="/agente/resources" className="nav-link" onClick={close}><Building2 size={20} />Espacios, equipos y categorías</NavLink>}
           <NavLink to="/agente/reservations" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
             <CalendarDays size={20} aria-hidden="true" />Reservas de área
           </NavLink>

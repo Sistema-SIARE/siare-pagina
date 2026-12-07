@@ -25,7 +25,7 @@ function parseUser(value: unknown): AuthUser {
   if (!record(value) || typeof value.id !== 'string' || !value.id.trim() || typeof value.email !== 'string' || !value.email.trim() ||
     typeof value.role !== 'string' || !['usuario', 'agente', 'administrador'].includes(value.role) ||
     typeof value.tipo_usuario !== 'string' || !['alumno', 'docente', 'directivo', 'administrativo'].includes(value.tipo_usuario)) throw invalidResponse();
-  return { id: value.id, email: value.email, role: value.role as Role, tipo_usuario: value.tipo_usuario as TipoUsuario };
+  return { ...(value.can_manage_catalog === true ? {can_manage_catalog: true} : {}), id: value.id, email: value.email, role: value.role as Role, tipo_usuario: value.tipo_usuario as TipoUsuario };
 }
 
 function invalidResponse() { return new ApiError(502, 'SESION_INVALIDA', 'No pudimos verificar los datos de tu sesión. Intenta nuevamente.'); }

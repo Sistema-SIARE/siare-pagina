@@ -54,6 +54,7 @@ export function App({ authLink }: { authLink: AuthLink }) {
           </Route>
           <Route path="agente" element={<ProtectedRoute roles={['agente']} />}>
             <Route index element={<AgentDashboard />} />
+            <Route path="resources" element={<AdminResources />} />
             <Route path="reservations" element={<AgentReservations />} />
             <Route path="loans" element={<AgentLoans />} />
             <Route path="inventory" element={<AgentInventory />} />

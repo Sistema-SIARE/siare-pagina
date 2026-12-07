@@ -15,7 +15,7 @@ export class ResourcesService {
 
   private async authorize(actor: AuthContext): Promise<void> {
     const current = await this.auth.authenticate(actor.accessToken);
-    if (current.profile.id !== actor.profile.id || current.user.role !== 'administrador') {
+    if (current.profile.id !== actor.profile.id || (current.user.role !== 'administrador' && !current.user.can_manage_catalog)) {
       throw new HttpError(403, 'SIN_PERMISO', 'Se requiere el rol administrador.');
     }
   }
