@@ -1,33 +1,30 @@
 import { Link } from 'react-router-dom';
-import { CalendarClock, ChevronRight, Package } from 'lucide-react';
+import { Package } from 'lucide-react';
 import type { LoanView } from '../../types/index.js';
-import { formatTimestamp } from '../../utils/dates.js';
+import { LoanEquipment, LoanSchedule } from './LoanOverview';
 import { LoanStatusBadge, canCancelMyLoan } from './LoanStatusBadge.js';
 
 export function LoanList({ loans, onCancel }: {
   loans: LoanView[];
   onCancel: (loan: LoanView) => void;
 }) {
-  return <div className="reservation-list">
+  return <div className="loan-card-grid">
     {loans.map((loan) => {
-      const summary = loan.items.map((item) => `${item.nombre ?? item.id_recurso} (${item.cantidad})`).join(' · ');
-      return <article key={loan.id} className="reservation-card">
-        <div className="reservation-card-header">
+      return <article key={loan.id} className={`loan-card loan-state-${loan.estado}`}>
+        <div className="loan-card-heading">
           <div>
-            <h2>{summary}</h2>
-            <p><Package size={15} aria-hidden="true" /> {loan.items.length} {loan.items.length === 1 ? 'equipo solicitado' : 'equipos solicitados'}</p>
+            <p className="loan-reference">SOLICITUD · {loan.id.slice(0,8).toUpperCase()}</p>
+            <h2><Package size={17} aria-hidden="true" /> Préstamo de equipo</h2>
           </div>
           <LoanStatusBadge status={loan.estado} />
         </div>
-        <dl className="reservation-card-meta">
-          <div><dt>Salida</dt><dd><CalendarClock size={15} aria-hidden="true" />{formatTimestamp(loan.fecha_salida)}</dd></div>
-          <div><dt>Devolución esperada</dt><dd>{formatTimestamp(loan.fecha_devolucion_esperada)}</dd></div>
-          <div><dt>Motivo</dt><dd>{loan.motivo}</dd></div>
-        </dl>
+        <LoanEquipment loan={loan} />
+        <LoanSchedule loan={loan} />
+        <div className="loan-purpose"><span>Motivo de la solicitud</span><p>{loan.motivo}</p></div>
         {loan.estado === 'rechazado' && loan.motivo_rechazo && <p className="rejection-note">Motivo del rechazo: {loan.motivo_rechazo}</p>}
-        <div className="reservation-actions">
+        <div className="loan-card-footer">
           <Link to={`/account/loans/${loan.id}`} className="button button-secondary">
-            Ver detalle<ChevronRight size={16} aria-hidden="true" />
+            Ver detalle
           </Link>
           {canCancelMyLoan(loan.estado) && <button type="button" className="button button-danger" onClick={() => onCancel(loan)}>
             Cancelar solicitud

@@ -20,8 +20,8 @@ export const rejectLoanSchema = z.strictObject({ motivo_rechazo: z.string().trim
 export const returnLoanSchema = z.strictObject({
   condicion_devolucion: z.enum(['buena', 'regular', 'danada']),
   observaciones_devolucion: z.string().trim().max(1000).default(''), fecha_devolucion_real: instant.optional(),
-}).refine((value) => value.condicion_devolucion !== 'danada' || value.observaciones_devolucion.length >= 5, {
-  path: ['observaciones_devolucion'], message: 'Describe el daño del equipo.',
+}).refine((value) => value.condicion_devolucion === 'buena' || value.observaciones_devolucion.length >= 5, {
+  path: ['observaciones_devolucion'], message: 'Describe el estado regular o el daño del equipo.',
 });
 export const inventorySchema = z.strictObject({
   cantidad_total: z.number().int().min(1).max(1000000).optional(),

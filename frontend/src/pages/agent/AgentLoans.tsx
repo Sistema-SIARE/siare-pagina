@@ -1,19 +1,21 @@
+import { LoanOverview, LoanEquipment, LoanSchedule } from '../../components/loans/LoanOverview';
 import { useState, type FormEvent } from 'react';
-import { CalendarClock, CheckCircle2, Package } from 'lucide-react';
+import { CheckCircle2, Package } from 'lucide-react';
 import { LOAN_STATUS_LABEL, LoanStatusBadge, RETURN_CONDITION_LABEL } from '../../components/loans/LoanStatusBadge.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
 import { EmptyState, ErrorState, LoadingBlock } from '../../components/ui/Feedback.js';
 import { FormDialog } from '../../components/ui/FormDialog.js';
 import {
-  useAgentLoans, useAuthorizeLoan, useCancelAuthorizedLoan, useDeliverLoan, useRejectLoan, useReturnLoan,
+  useAgentLoans, useAgentInventory, useAuthorizeLoan, useCancelAuthorizedLoan, useDeliverLoan, useRejectLoan, useReturnLoan,
 } from '../../hooks/useAgent.js';
 import { apiError } from '../../services/api.js';
 import { USER_TYPE_LABEL, type LoanStatus, type LoanView, type ReturnCondition } from '../../types/index.js';
-import { formatTimestamp, institutionalDateTimeParts, institutionalInstantIso } from '../../utils/dates.js';
+import { institutionalDateTimeParts, institutionalInstantIso } from '../../utils/dates.js';
 
 export function AgentLoans() {
   const [estado, setEstado] = useState<LoanStatus | ''>('');
-  const query = useAgentLoans(estado);
+  const query = useAgentLoans('');
+  const inventory = useAgentInventory();
   const authorize = useAuthorizeLoan();
   const reject = useRejectLoan();
   const deliver = useDeliverLoan();
@@ -41,10 +43,12 @@ export function AgentLoans() {
   const [condicion, setCondicion] = useState<ReturnCondition>('buena');
   const [observaciones, setObservaciones] = useState('');
   const [returnError, setReturnError] = useState<string | null>(null);
+  const [returnDate, setReturnDate] = useState('');
 
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
-  const loans = query.data ?? [];
+  const allLoans = query.data ?? [];
+  const loans = estado ? allLoans.filter(l=>l.estado===estado) : allLoans;
   const now = Date.now();
 
   function openAuthorize(loan: LoanView) {
@@ -138,18 +142,21 @@ export function AgentLoans() {
     event.preventDefault();
     if (!returnTarget) return;
     const obs = observaciones.trim();
-    if (condicion === 'danada' && obs.length < 5) {
-      setReturnError('Cuando la condición es dañada debes describir el daño (mínimo 5 caracteres).');
+    const actualReturn = returnDate ? institutionalInstantIso(returnDate.split('T')[0], returnDate.split('T')[1]) : undefined;
+    if (returnDate && !actualReturn) { setReturnError('Indica una fecha y hora de devolución válidas.'); return; }
+    if (condicion !== 'buena' && obs.length < 5) {
+      setReturnError('Describe el estado del equipo cuando la condición sea regular o dañada (mínimo 5 caracteres).');
       return;
     }
     setReturnError(null);
     try {
       await returnLoan.mutateAsync({
         id: returnTarget.id,
-        input: { condicion_devolucion: condicion, observaciones_devolucion: obs },
+        input: { condicion_devolucion: condicion, observaciones_devolucion: obs, ...(actualReturn ? {fecha_devolucion_real: actualReturn} : {}) },
       });
       setReturnTarget(null);
       setObservaciones('');
+      setReturnDate('');
       setCondicion('buena');
       setFeedback({ kind: 'success', text: 'Devolución registrada correctamente.' });
     } catch (error) {
@@ -163,7 +170,9 @@ export function AgentLoans() {
         <p className="page-description">Autoriza solicitudes registrando al receptor, entrega equipos y registra devoluciones.</p></div>
     </div>
 
-    <section className="catalog-filters" aria-label="Filtrar préstamos">
+    <LoanOverview loans={allLoans} />
+    <section className="loan-filter-panel" aria-label="Filtrar préstamos">
+      <div className="loan-filter-heading"><h2>Bandeja de solicitudes</h2><p>Revisa, autoriza y registra la entrega de equipos.</p></div>
       <div className="filter-grid">
         <div className="form-field">
           <label htmlFor="agent-loan-status">Estado</label>
@@ -190,14 +199,15 @@ export function AgentLoans() {
       Cuando lleguen solicitudes aparecerán aquí para su revisión y entrega.
     </EmptyState>}
 
-    {query.data && loans.length > 0 && <div className="reservation-list">
+    {query.data && loans.length > 0 && <div className="loan-card-grid loan-area-grid">
       {loans.map((item) => {
         const overdue = (item.estado === 'autorizado' || item.estado === 'entregado') &&
           Date.parse(item.fecha_devolucion_esperada) <= now;
-        return <article key={item.id} className="reservation-card">
-          <div className="reservation-card-header">
+        return <article key={item.id} className={`loan-card loan-state-${item.estado} ${overdue ? 'loan-overdue' : ''}`}>
+          <div className="loan-card-heading">
             <div>
-              <h2>{item.items.map((part) => `${part.nombre ?? part.id_recurso} (${part.cantidad})`).join(' · ')}</h2>
+              <p className="loan-reference">SOLICITUD · {item.id.slice(0,8).toUpperCase()}</p>
+              <h2>{item.solicitante ? `${item.solicitante.nombre} ${item.solicitante.apellidos}` : 'Solicitante'}</h2>
               <p>{item.solicitante ? `${item.solicitante.nombre} ${item.solicitante.apellidos} (${item.solicitante.matricula}) · ${USER_TYPE_LABEL[item.solicitante.tipo_usuario]}` : 'Solicitante'}</p>
             </div>
             <div className="badge-row">
@@ -205,14 +215,13 @@ export function AgentLoans() {
               <LoanStatusBadge status={item.estado} />
             </div>
           </div>
-          <dl className="reservation-card-meta">
-            <div><dt>Salida</dt><dd><CalendarClock size={15} aria-hidden="true" />{formatTimestamp(item.fecha_salida)}</dd></div>
-            <div><dt>Devolución esperada</dt><dd>{formatTimestamp(item.fecha_devolucion_esperada)}</dd></div>
-            <div><dt>Motivo</dt><dd>{item.motivo}</dd></div>
-            {item.receptor_nombre && <div><dt>Receptor</dt><dd>{item.receptor_nombre} ({item.receptor_matricula})</dd></div>}
-            {item.condicion_devolucion && <div><dt>Condición</dt><dd>{RETURN_CONDITION_LABEL[item.condicion_devolucion]}</dd></div>}
-          </dl>
-          <div className="reservation-actions">
+          <LoanEquipment loan={item} />
+          <LoanSchedule loan={item} />
+          <div className="loan-purpose"><span>Motivo de la solicitud</span><p>{item.motivo}</p></div>
+          {item.receptor_nombre && <p className="loan-recipient">Receptor: <strong>{item.receptor_nombre}</strong></p>}
+          {item.condicion_devolucion && <p className="loan-recipient">Estado al devolver: <strong>{RETURN_CONDITION_LABEL[item.condicion_devolucion]}</strong></p>}
+          {item.motivo_rechazo && <p className="rejection-note">{item.motivo_rechazo}</p>}
+          <div className="loan-card-footer">
             <div className="action-cluster">
               {item.estado === 'pendiente' && <>
                 <button type="button" className="button button-primary" onClick={() => openAuthorize(item)}>Autorizar</button>
@@ -238,6 +247,15 @@ export function AgentLoans() {
     <FormDialog open={Boolean(authTarget)} title="Autorizar préstamo" submitLabel="Autorizar préstamo"
       busy={authorize.isPending} error={authError} onSubmit={(event) => void submitAuthorize(event)}
       onClose={() => { if (!authorize.isPending) setAuthTarget(null); }}>
+      <section aria-label="Resumen de existencias"><h3>Equipos a autorizar</h3>
+        {inventory.isLoading && <p>Cargando existencias…</p>}
+        {inventory.isError && <p role="alert">No se pudieron consultar las existencias. El servidor volverá a validarlas al autorizar.</p>}
+        <ul>{authTarget?.items.map(item => {
+          const resource = inventory.data?.find(r=>r.id===item.id_recurso);
+          return <li key={item.id_recurso}><strong>{item.nombre ?? 'Equipo'}</strong>: {item.cantidad} unidades.
+            {resource && <> Disponibles: {resource.cantidad_disponible}; después de autorizar: {resource.cantidad_disponible-item.cantidad}.</>}</li>;
+        })}</ul><p>Las existencias se verifican nuevamente al confirmar.</p>
+      </section>
       <div className="form-field">
         <label htmlFor="auth-receptor-name">Nombre del receptor</label>
         <input id="auth-receptor-name" value={receptorNombre} onChange={(event) => setReceptorNombre(event.target.value)} />
@@ -283,6 +301,10 @@ export function AgentLoans() {
     <FormDialog open={Boolean(returnTarget)} title="Registrar devolución" submitLabel="Confirmar devolución"
       busy={returnLoan.isPending} error={returnError} onSubmit={(event) => void submitReturn(event)}
       onClose={() => { if (!returnLoan.isPending) setReturnTarget(null); }}>
+      <div className="form-field"><label htmlFor="return-actual-date">Fecha y hora real de devolución</label><input id="return-actual-date" type="datetime-local" value={returnDate} onChange={e=>setReturnDate(e.target.value)} /><p className="field-hint">Horario institucional. Si lo dejas vacío se registra la hora actual.</p></div>
+      <section aria-label="Resumen de devolución"><h3>Unidades que se recibirán</h3><ul>{returnTarget?.items.map(item=><li key={item.id_recurso}>{item.nombre ?? 'Equipo'}: {item.cantidad} unidades.</li>)}</ul>
+        <p>{condicion === 'danada' ? 'El servidor aplicará la política de daño configurada y confirmará el inventario resultante.' : 'Las unidades se reintegrarán a las existencias disponibles.'}</p>
+      </section>
       <div className="form-field">
         <label htmlFor="return-condition">Condición de devolución</label>
         <select id="return-condition" value={condicion} onChange={(event) => setCondicion(event.target.value as ReturnCondition)}>
@@ -292,7 +314,7 @@ export function AgentLoans() {
         </select>
       </div>
       <div className="form-field">
-        <label htmlFor="return-notes">Observaciones {condicion === 'danada' ? '(obligatorias)' : '(opcionales)'}</label>
+        <label htmlFor="return-notes">Observaciones {condicion !== 'buena' ? '(obligatorias)' : '(opcionales)'}</label>
         <textarea id="return-notes" rows={3} maxLength={1000} value={observaciones}
           onChange={(event) => setObservaciones(event.target.value)} placeholder="Describe el estado en que se recibe el equipo." />
       </div>

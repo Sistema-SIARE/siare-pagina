@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Package, PackagePlus } from 'lucide-react';
 import { LoanList } from '../../components/loans/LoanList.js';
+import { LoanOverview } from '../../components/loans/LoanOverview';
 import { LOAN_STATUS_LABEL, canCancelMyLoan } from '../../components/loans/LoanStatusBadge.js';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
 import { EmptyState, ErrorState, LoadingBlock } from '../../components/ui/Feedback.js';
@@ -54,6 +55,7 @@ export function MyLoans() {
       <Link className="button button-primary" to="/equipos"><PackagePlus size={18} aria-hidden="true" />Solicitar equipo</Link>
     </div>
 
+    {query.data && <LoanOverview loans={loans} />}
     {success && <div className="notice notice-success" role="status">
       <CheckCircle2 size={19} aria-hidden="true" /><div><strong>{success}</strong></div>
       <button type="button" className="text-button" onClick={() => setSuccess(null)}>Cerrar</button>
@@ -63,7 +65,8 @@ export function MyLoans() {
     {query.isError && <ErrorState title="No pudimos cargar tus préstamos" message={apiError(query.error).message}
       onRetry={() => void query.refetch()} />}
     {query.data && <>
-      <div className="list-toolbar">
+      <div className="loan-filter-panel">
+        <div className="loan-filter-heading"><h2>Historial de solicitudes</h2><p>Consulta tus equipos y sus fechas de entrega.</p></div>
         <div className="form-field">
           <label htmlFor="loan-filter">Filtrar por estado</label>
           <select id="loan-filter" value={filter} onChange={(event) => setFilter(event.target.value as Filter)}>

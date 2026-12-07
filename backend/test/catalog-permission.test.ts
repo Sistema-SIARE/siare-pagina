@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { apiFixture } from './helpers.js';
+import { returnLoanSchema } from '../src/validators/loans.js';
+
+test('devoluciones regulares o dañadas exigen observaciones', () => {
+  assert.equal(returnLoanSchema.safeParse({condicion_devolucion:'regular'}).success, false);
+  assert.equal(returnLoanSchema.safeParse({condicion_devolucion:'danada'}).success, false);
+  assert.equal(returnLoanSchema.safeParse({condicion_devolucion:'buena'}).success, true);
+  assert.equal(returnLoanSchema.safeParse({condicion_devolucion:'regular',observaciones_devolucion:'Cable desgastado'}).success, true);
+});
 
 test('el permiso de catálogo se verifica en Auth y no concede gestión de usuarios o reportes', async t => {
   const base = await apiFixture(t);
