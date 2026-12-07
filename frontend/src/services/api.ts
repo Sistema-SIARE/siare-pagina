@@ -25,9 +25,14 @@ export function apiError(error: unknown): ApiError {
     if (record(data) && record(data.error) && typeof data.error.message === 'string' && typeof data.error.code === 'string') {
       return new ApiError(status, data.error.code, data.error.message.slice(0, 300), record(data.error.details) ? data.error.details : {});
     }
-    return new ApiError(status, status ? 'RESPUESTA_INVALIDA' : 'SIN_CONEXION', status
-      ? 'No fue posible completar la operación. Intenta nuevamente.'
-      : 'No pudimos conectar con el servicio. Revisa tu conexión e intenta nuevamente.');
+    if (status === 0 || status >= 500) {
+      return new ApiError(
+        status,
+        status === 0 ? 'SIN_CONEXION' : 'SERVICIO_NO_DISPONIBLE',
+        'No pudimos conectar con el servicio. Verifica que la API esté ejecutándose e intenta nuevamente.',
+      );
+    }
+    return new ApiError(status, 'RESPUESTA_INVALIDA', 'No fue posible completar la operación. Intenta nuevamente.');
   }
   return new ApiError(0, 'ERROR_INESPERADO', 'No fue posible completar la operación. Intenta nuevamente.');
 }

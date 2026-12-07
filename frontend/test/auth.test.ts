@@ -359,3 +359,12 @@ test('limpieza local posterior a cambiar contraseña no revoca otra cuenta en el
   assert.equal(session.getSnapshot().status, 'anonymous'); assert.equal(values.has(SESSION_KEY), false);
   assert.equal(requests.filter(req => req.path === '/auth/logout').length, 0);
 });
+
+test('error 500 o 503 sin cuerpo del proxy informa que la API no responde', async (t) => {
+  const { session } = await setup(t, () => ({ status: 503, body: {} }));
+  await assert.rejects(
+    session.login(user.email, 'password-test'),
+    (error: unknown) => error instanceof ApiError && error.code === 'SERVICIO_NO_DISPONIBLE' &&
+      /API esté ejecutándose/.test(error.message),
+  );
+});
