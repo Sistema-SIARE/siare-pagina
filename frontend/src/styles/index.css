@@ -35,6 +35,10 @@
   .sidebar-help p { @apply font-medium text-ink; }
   .sidebar-help span { @apply mt-2 block font-normal leading-relaxed text-ink-muted; }
   .sidebar-login { @apply w-full; }
+  .session-profile { @apply mb-4 flex min-w-0 flex-col gap-1 px-1 text-sm text-ink-muted; }
+  .session-email { @apply truncate font-medium text-ink; }
+  .session-actions { @apply flex flex-wrap justify-center gap-3; }
+  .session-notice { @apply mb-6 rounded-control border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-ink; }
   .workspace { @apply flex min-h-dvh min-w-0 flex-col lg:ml-64; }
   .topbar { @apply flex min-h-20 items-center justify-between gap-4 border-b border-line bg-surface px-4 sm:px-8 lg:px-10; }
   .breadcrumb-group, .topbar-actions { @apply flex min-w-0 items-center gap-2 sm:gap-4; }

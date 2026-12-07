@@ -1,0 +1,64 @@
+export type Role = 'usuario' | 'agente' | 'administrador';
+export type TipoUsuario = 'alumno' | 'docente' | 'directivo' | 'administrativo';
+export type ResourceType = 'espacio' | 'equipo';
+
+export const ROLE_HOME: Record<Role, string> = {
+  usuario: '/espacios', agente: '/agente', administrador: '/admin',
+};
+export const ROLE_LABEL: Record<Role, string> = {
+  usuario: 'Solicitante', agente: 'Encargado de Área', administrador: 'Administrador',
+};
+export const USER_TYPE_LABEL: Record<TipoUsuario, string> = {
+  alumno: 'Alumno', docente: 'Docente', directivo: 'Directivo', administrativo: 'Administrativo',
+};
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: Role;
+  tipo_usuario: TipoUsuario;
+}
+
+export interface SessionTokens {
+  access_token: string;
+  refresh_token: string;
+  /** Segundos desde epoch, igual que el contrato del backend. */
+  expires_at: number;
+}
+
+export interface UserProfile {
+  id: string; auth_id: string; nombre: string; apellidos: string; correo: string;
+  matricula: string; telefono: string; tipo_usuario: TipoUsuario; rol: Role;
+  departamento: string; estado: 'activo' | 'inactivo'; created_at: string;
+}
+
+export interface Category {
+  id: string; nombre: string; tipo: ResourceType; activo: boolean;
+}
+
+export interface Resource {
+  id: string; nombre: string; descripcion: string; tipo: ResourceType;
+  id_categoria: string; ubicacion: string; capacidad: number;
+  cantidad_total: number; cantidad_disponible: number; imagen_url: string | null;
+  estado: 'disponible' | 'mantenimiento' | 'inactivo'; activo: boolean;
+  created_at: string; updated_at: string;
+}
+
+export type ReservationStatus = 'pendiente' | 'aprobada' | 'en_curso' | 'finalizada' | 'rechazada' | 'cancelada';
+export interface Reservation {
+  id: string; id_recurso: string; id_usuario: string; fecha: string;
+  hora_inicio: string; hora_fin: string; motivo: string; asistentes_estimados: number;
+  estado: ReservationStatus; motivo_rechazo: string | null; revisado_por: string | null;
+  revisado_en: string | null; created_at: string; updated_at: string;
+}
+
+export type LoanStatus = 'pendiente' | 'autorizado' | 'entregado' | 'devuelto' | 'rechazado' | 'cancelado';
+export interface Loan {
+  id: string; id_usuario: string; id_agente: string | null; motivo: string;
+  fecha_salida: string; fecha_devolucion_esperada: string; fecha_devolucion_real: string | null;
+  receptor_nombre: string | null; receptor_matricula: string | null; receptor_correo: string | null;
+  items: { id_recurso: string; cantidad: number }[]; estado: LoanStatus;
+  condicion_devolucion: 'buena' | 'regular' | 'danada' | null;
+  observaciones_devolucion: string | null; motivo_rechazo: string | null;
+  created_at: string; updated_at: string;
+}

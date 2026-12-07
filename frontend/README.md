@@ -1,6 +1,7 @@
 # Frontend de SIARE
 
-Paso 1 del plan: base React, tokens de color, Tailwind y layout institucional.
+Pasos 1 y 2 del plan: base React, tokens, Tailwind, layout institucional y sesión
+con rutas protegidas por rol.
 Modo oscuro por defecto, azul de acción, superficies neutras y sin sombras ni
 degradados. Se conserva el nombre SIARE sin símbolo. El tema claro es opcional y
 la preferencia se guarda en este navegador.
@@ -21,6 +22,7 @@ El prototipo anterior sigue separado: `iniciar.bat` abre la demo en el puerto 41
 
 ```powershell
 npm run typecheck
+npm test
 npm run build
 npm run preview
 ```
@@ -28,25 +30,75 @@ npm run preview
 `build` comprueba TypeScript y genera `dist/`; `preview` permite revisar esa
 compilación local en el puerto 5152. Detén `dev` antes de usar `preview`.
 
-## Alcance de este paso
+## Interfaz y sesión implementadas
 
 - Inicio, navegación, indicador de sección activa y página de dirección desconocida.
 - Menú móvil con cierre mediante Escape, foco contenido y cierre al cambiar de ruta.
 - Tema persistente, sincronización entre pestañas y alternativa si el almacenamiento
-  está bloqueado. No se guardan cuentas ni datos del sistema.
+  está bloqueado.
 - Tokens semánticos en `src/styles/tokens.css`, expuestos a Tailwind en
   `tailwind.config.js`; estilos compartidos en `src/styles/index.css`.
 - Layout público reutilizable en `src/components/layout/PublicShell.tsx`.
 
-Las rutas de espacios, equipos, solicitudes y acceso muestran un aviso de próxima
-disponibilidad. Los formularios, catálogos, calendario, sesión y permisos se
-implementarán en sus fases; esta entrega todavía no consulta ni modifica la API.
-No se presentan existencias, reservas o usuarios ficticios como datos reales.
+- Tipos de usuario, recursos, reservas y préstamos, alineados con los contratos del backend.
+- `AuthProvider` y `useAuth`: estado de sesión, `login`, `logout` y `revalidate`.
+- Cliente Axios con `baseURL = VITE_API_URL || '/api'`, timeout de 15 segundos,
+  Bearer y tratamiento de errores del backend sin mostrar errores internos de Axios.
+- Restauración mediante `GET /auth/me`, renovación con `POST /auth/refresh`
+  y cierre con `POST /auth/logout`. El método de login usa `POST /auth/login`;
+  su formulario corresponde al paso 3.
+
+Las rutas de espacios, equipos, solicitudes, acceso y paneles muestran un aviso de
+próxima disponibilidad. Los formularios, catálogos, calendario y operaciones de los
+paneles se implementarán en sus fases. No se presentan existencias, reservas o
+usuarios ficticios como datos reales. El visitante sin tokens puede navegar por
+las rutas públicas aunque la API esté detenida.
+
+## Reglas de sesión y permisos
+
+`sessionStorage['siare.session']` contiene únicamente access token, refresh token
+y fecha de vencimiento. Se conserva al recargar en esa pestaña; no se crea un
+almacenamiento compartido entre todas las pestañas. Si el navegador bloquea el
+almacenamiento, la sesión funciona en memoria hasta recargar. No se guardan
+contraseñas ni roles del usuario. El tema continúa en `localStorage` por separado.
+
+La identidad, el rol y `tipo_usuario` se leen de la API; nunca se usan permisos
+guardados por la demo ni se deduce el rol de los campos de un JWT. Los tokens
+guardados no habilitan una ruta privada sin consultar primero al servidor.
+
+| Ruta | Acceso |
+| --- | --- |
+| `/`, `/espacios`, `/equipos` | Público |
+| `/account/*` | Cualquier usuario autenticado |
+| `/agente/*` | Solo `agente` |
+| `/admin/*` | Solo `administrador` |
+| `/login` | Visitantes; con sesión redirige al inicio del rol |
+
+Sin sesión, `ProtectedRoute` redirige a `/login` conservando `state.from` con ruta,
+consulta y fragmento. Con un rol distinto al requerido, redirige a `/espacios`,
+`/agente` o `/admin` según el rol verificado. Admite varios roles mediante
+`roles?: readonly Role[]`. Un administrador no hereda las operaciones del agente.
+El tipo institucional se muestra como etiqueta y no concede permisos adicionales.
+
+Durante una verificación pendiente no se renderiza el contenido privado. Ante
+un error temporal se bloquea ese contenido, se conservan los tokens y se permite
+reintentar. Un 401 de una petición de la sesión actual limpia la sesión; también
+lo hacen los 403 de cuenta inactiva o perfil inexistente. Un 403 de permisos no
+cierra una sesión válida.
+
+La renovación se programa 30 segundos antes del vencimiento y se agrupan las
+renovaciones simultáneas. Al volver a la pestaña se verifica la identidad otra vez.
+Las respuestas tardías de una sesión anterior no restauran ni invalidan una sesión
+posterior. El cierre borra inmediatamente la sesión local; si el servidor no puede
+confirmar su revocación, se informa que otras sesiones podrían seguir abiertas.
+
+La protección del frontend controla la navegación. La API vuelve a comprobar
+identidad y permisos en cada operación; sigue siendo la autoridad de acceso.
 
 ## Tecnologías y versiones
 
 React 18 y TypeScript 5.5 para componentes tipados; Tailwind 3 para los estilos;
-React Router para navegar sin recargar; Lucide para iconos SVG. Se usa la familia
+React Router para navegar sin recargar; Axios para HTTP; Lucide para iconos SVG. Se usa la familia
 `Inter, Segoe UI, Arial, sans-serif` según las fuentes instaladas, sin descargas
 de fuentes, fotografías ni imágenes generadas.
 
@@ -63,13 +115,13 @@ Se ajustaron dos versiones del documento al crear esta base desde cero:
 Las versiones resueltas se conservan en `package-lock.json`. No se instalaron
 todavía las bibliotecas de consultas o calendario, que se agregarán cuando se usen.
 
-## Conexión con el backend en las siguientes fases
+## Conexión con el backend
 
 El servidor de desarrollo de Vite ya reserva `/api/*` como proxy hacia
 `http://127.0.0.1:4001/*`. Por ejemplo, `/api/health` corresponde a `/health`.
 El backend se ejecuta por separado siguiendo `../backend/README.md`.
 
-Cuando se habilite el acceso, configura `FRONTEND_URL=http://127.0.0.1:5152`
+Para las sesiones reales, configura `FRONTEND_URL=http://127.0.0.1:5152`
 y agrega `http://127.0.0.1:5152` a `CORS_ORIGIN` en `backend/.env`. Registra las
 redirecciones necesarias en Supabase según la guía del backend.
 
@@ -79,12 +131,26 @@ privadas de Supabase al frontend ni a variables `VITE_*`.
 
 ## Archivos generados y validación
 
+`npm test` compila y ejecuta 19 pruebas con el runner nativo de Node y un servidor
+HTTP aislado; no requiere Supabase, SQL ni archivos de usuarios. Cubren contratos
+HTTP, tokens adulterados o incompletos, vencimiento, renovación automática y
+concurrente, 401/403, fallos temporales, reintento, falta de almacenamiento,
+StrictMode y respuestas tardías después de cambiar o cerrar sesión.
+
 `node_modules/` contiene dependencias necesarias para ejecutar y compilar; se
 reconstruye con `npm ci`. `dist/` es el resultado de `npm run build`. Ambas carpetas
-están excluidas de Git. No se crea una carpeta de caché npm en el proyecto.
+están excluidas de Git. `.test-build/` contiene únicamente la compilación temporal
+de las pruebas y también se excluye. No se crea una carpeta de caché npm en el proyecto.
 
 Verificado en Chrome: navegación, recarga de rutas directas, tema persistente,
 sincronización entre pestañas, funcionamiento sin almacenamiento, menú y teclado,
 contraste de textos principales y botones, y ausencia de desbordamiento horizontal
 a 320, 390, 768, 1024 y 1440 px. Se revisaron capturas de escritorio y móvil; las
 capturas y el script de comprobación no forman parte del proyecto.
+
+El paso 2 se verificó también en Chrome con respuestas simuladas de la API:
+redirección por los tres roles, destino original al entrar sin sesión, guardas
+durante carga y error, reintento, navegación por rol, recarga, renovación y cierre.
+Las comprobaciones pasan; la conexión real sigue pendiente de configurar
+Supabase Auth/Storage. Los formularios de login, registro y recuperación del paso 3
+todavía no están implementados.

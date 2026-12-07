@@ -1,8 +1,10 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Building2, CalendarDays, CircleHelp, Home, LogIn, Menu, Monitor, Moon, Sun, X } from 'lucide-react';
+import { Building2, CalendarDays, CircleHelp, Home, LogIn, LogOut, Menu, Monitor, Moon, Settings2, ShieldCheck, Sun, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
+import { ROLE_LABEL, USER_TYPE_LABEL } from '../../types/index';
 
 const navigation = [
   { to: '/', label: 'Inicio', icon: Home },
@@ -23,6 +25,9 @@ function keepMenuFocus(event: KeyboardEvent<HTMLDialogElement>) {
 }
 
 function Navigation({ close }: { close?: () => void }) {
+  const { user, logout } = useAuth();
+  const area = user?.role === 'agente' ? { to: '/agente', label: 'Panel de área', icon: ShieldCheck }
+    : user?.role === 'administrador' ? { to: '/admin', label: 'Administración', icon: Settings2 } : null;
   return <>
     <Link to="/" className="brand" onClick={close} aria-label="SIARE, inicio">
       SIARE<span>Recursos y espacios</span>
@@ -38,16 +43,24 @@ function Navigation({ close }: { close?: () => void }) {
       <NavLink to="/account/reservations" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
         <CalendarDays size={20} aria-hidden="true" />Mis solicitudes
       </NavLink>
+      {area && <NavLink to={area.to} className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+        <area.icon size={20} aria-hidden="true" />{area.label}
+      </NavLink>}
     </nav>
     <div className="sidebar-footer">
       <div className="sidebar-help"><CircleHelp size={20} aria-hidden="true" /><p>¿Necesitas ayuda?<span>Acércate al encargado de tu área.</span></p></div>
-      <Link to="/login" className="button button-secondary sidebar-login" onClick={close}><LogIn size={18} aria-hidden="true" />Acceso institucional</Link>
+      {user ? <>
+        <div className="session-profile"><span className="session-email" title={user.email}>{user.email}</span>
+          <span>{ROLE_LABEL[user.role]} · {USER_TYPE_LABEL[user.tipo_usuario]}</span></div>
+        <button type="button" className="button button-secondary sidebar-login" onClick={() => { close?.(); void logout(); }}><LogOut size={18} aria-hidden="true" />Cerrar sesión</button>
+      </> : <Link to="/login" className="button button-secondary sidebar-login" onClick={close}><LogIn size={18} aria-hidden="true" />Acceso institucional</Link>}
     </div>
   </>;
 }
 
 export function PublicShell() {
   const { theme, toggleTheme } = useTheme();
+  const { user, status, message, logout } = useAuth();
   const location = useLocation();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
@@ -58,6 +71,8 @@ export function PublicShell() {
     : location.pathname === '/espacios' ? 'Espacios'
     : location.pathname === '/equipos' ? 'Equipos'
     : location.pathname === '/account/reservations' ? 'Mis solicitudes'
+    : location.pathname.startsWith('/agente') ? 'Panel de área'
+    : location.pathname.startsWith('/admin') ? 'Administración'
     : location.pathname === '/login' ? 'Acceso institucional' : 'Página no encontrada';
 
   useEffect(() => {
@@ -96,14 +111,18 @@ export function PublicShell() {
           <div className="breadcrumb"><span>Mi campus</span><span aria-hidden="true">/</span><strong>{currentPage}</strong></div>
         </div>
         <div className="topbar-actions">
-          <span className="visitor-label">Visitante</span>
+          <span className="visitor-label">{user ? ROLE_LABEL[user.role] : status === 'loading' ? 'Verificando sesión' : status === 'error' ? 'Sesión sin verificar' : 'Visitante'}</span>
           <button type="button" className="icon-button theme-toggle" aria-label={theme === 'dark' ? 'Activar modo claro' : 'Activar modo oscuro'} title={theme === 'dark' ? 'Activar modo claro' : 'Activar modo oscuro'} onClick={toggleTheme}>
             {theme === 'dark' ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
           </button>
-          <Link to="/login" className="button button-secondary topbar-login"><LogIn size={18} aria-hidden="true" />Ingresar</Link>
+          {user ? <button type="button" className="icon-button" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => { void logout(); }}><LogOut size={20} aria-hidden="true" /></button>
+            : <Link to="/login" className="button button-secondary topbar-login"><LogIn size={18} aria-hidden="true" />Ingresar</Link>}
         </div>
       </header>
-      <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content"><Outlet /></main>
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content">
+        {status === 'anonymous' && message && <p className="session-notice" role="status">{message}</p>}
+        <Outlet />
+      </main>
       <footer className="workspace-footer"><span>SIARE</span><span>Sistema Integral para el Apartado de Recursos y Espacios</span></footer>
     </div>
   </div>;

@@ -26,11 +26,14 @@ todavía utiliza sus cuentas y datos del navegador.
 Se inició con autorización después de los ocho pasos del backend, conforme a
 `plan-frontend.md`. La demo actual continúa funcionando por separado.
 
-1. Tokens azules, Tailwind y layout institucional: completado. Base React creada
+1. Tokens azules, Tailwind y layout institucional: completado, commit `d3d8572`. Base React creada
    en `frontend/`, tema oscuro por defecto, navegación y menú móvil. Compilación
    y verificaciones en Chrome aprobadas; instalación sin alertas de `npm audit`.
-2. Tipos, AuthContext y ProtectedRoute por roles: pendiente de autorización.
-3. Login y registro con redirección por rol: pendiente.
+2. Tipos, AuthContext y ProtectedRoute por roles: completado. Cliente Axios,
+   verificación de identidad con la API, sesión por pestaña, renovación, cierre
+   y rutas privadas por rol. 19 pruebas HTTP locales y comprobaciones en Chrome
+   aprobadas con Auth simulado; compilación de producción aprobada.
+3. Login y registro con redirección por rol: pendiente de autorización.
 4. Catálogo de espacios, calendario y reserva: pendiente.
 5. Catálogo de equipos y solicitud de préstamo: pendiente.
 6. Panel del agente: pendiente.
@@ -40,5 +43,6 @@ Se inició con autorización después de los ocho pasos del backend, conforme a
 Se mantienen las preferencias del usuario sobre el documento: modo oscuro,
 azul fuerte, sin sombras ni degradados y nombre SIARE sin símbolo. La base nueva
 usa Vite 6.4 y React Router 7 por soporte y correcciones de seguridad; los detalles
-están en `frontend/README.md`. El acceso y los catálogos todavía muestran avisos
-de próxima disponibilidad; aún no hay conexión de la interfaz nueva con la API.
+están en `frontend/README.md`. El cliente de sesión ya utiliza los contratos de la
+API, pero faltan credenciales reales para verificar Supabase. Los formularios de
+acceso, los catálogos y los paneles todavía muestran avisos de próxima disponibilidad.
