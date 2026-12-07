@@ -41,7 +41,7 @@ function Navigation({ close }: { close?: () => void }) {
       </NavLink>)}
       <p className="nav-label account-nav">Mi actividad</p>
       <NavLink to="/account/reservations" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
-        <CalendarDays size={20} aria-hidden="true" />Mis solicitudes
+        <CalendarDays size={20} aria-hidden="true" />Mis reservas
       </NavLink>
       {area && <NavLink to={area.to} className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
         <area.icon size={20} aria-hidden="true" />{area.label}
@@ -69,8 +69,10 @@ export function PublicShell() {
   const closeMenu = () => dialogRef.current?.close();
   const currentPage = location.pathname === '/' ? 'Inicio'
     : location.pathname === '/espacios' ? 'Espacios'
+    : location.pathname.startsWith('/espacios/') ? 'Detalle del espacio'
     : location.pathname === '/equipos' ? 'Equipos'
-    : location.pathname === '/account/reservations' ? 'Mis solicitudes'
+    : location.pathname === '/account/reservations' ? 'Mis reservas'
+    : location.pathname.startsWith('/account/reservations/') ? 'Detalle de reserva'
     : location.pathname.startsWith('/agente') ? 'Panel de área'
     : location.pathname.startsWith('/admin') ? 'Administración'
     : location.pathname === '/login' ? 'Acceso institucional'

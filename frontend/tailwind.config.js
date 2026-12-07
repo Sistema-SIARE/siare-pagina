@@ -21,7 +21,7 @@ export default {
       fontFamily: { sans: ['Inter', 'Segoe UI', 'Arial', 'sans-serif'] },
       borderRadius: {
         control: 'var(--radius-control)', card: 'var(--radius-card)',
-        panel: 'var(--radius-panel)',
+        panel: 'var(--radius-panel)', pill: 'var(--radius-pill)',
       },
       maxWidth: { '7xl': '80rem' },
     },

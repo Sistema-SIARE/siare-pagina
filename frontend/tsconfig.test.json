@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "noEmit": false, "rootDir": ".", "outDir": ".test-build" },
-  "include": ["src/services/**/*.ts", "src/types/**/*.ts", "test/**/*.ts"],
+  "include": ["src/services/**/*.ts", "src/types/**/*.ts", "src/utils/**/*.ts", "test/**/*.ts"],
   "exclude": ["node_modules", "dist", ".test-build"]
 }

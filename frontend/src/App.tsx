@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { PublicShell } from './components/layout/PublicShell';
 import { Home } from './pages/Home';
 import { Section } from './pages/Section';
@@ -7,16 +7,23 @@ import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { ResetPassword } from './pages/ResetPassword';
+import { Spaces } from './pages/spaces/Spaces';
+import { SpaceDetail } from './pages/spaces/SpaceDetail';
+import { MyReservations } from './pages/account/MyReservations';
+import { MyReservationDetail } from './pages/account/MyReservationDetail';
 import type { AuthLink } from './services/auth-forms';
 
 export function App({ authLink }: { authLink: AuthLink }) {
   return <Routes>
     <Route element={<PublicShell />}>
       <Route index element={<Home />} />
-      <Route path="espacios" element={<Section section="spaces" />} />
+      <Route path="espacios" element={<Spaces />} />
+      <Route path="espacios/:id" element={<SpaceDetail />} />
       <Route path="equipos" element={<Section section="equipment" />} />
       <Route path="account" element={<ProtectedRoute />}>
-        <Route path="reservations" element={<Section section="requests" />} />
+        <Route index element={<Navigate to="reservations" replace />} />
+        <Route path="reservations" element={<MyReservations />} />
+        <Route path="reservations/:id" element={<MyReservationDetail />} />
         <Route path="*" element={<Section section="missing" />} />
       </Route>
       <Route path="agente" element={<ProtectedRoute roles={['agente']} />}>

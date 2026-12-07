@@ -59,6 +59,8 @@
   .form-links { @apply mb-5 text-right text-sm; }
   .auth-card a:not(.button) { @apply font-medium text-primary-ink underline-offset-4 hover:underline; }
   .auth-submit { @apply mt-3 w-full; }
+  .submit-button { @apply flex flex-col items-center justify-center gap-0.5; }
+  .submit-summary { @apply max-w-full text-center text-xs font-normal leading-snug opacity-90; }
   .button:disabled { @apply cursor-not-allowed opacity-60; }
   .form-message { @apply mb-5 rounded-control border border-line bg-canvas p-3 text-sm leading-relaxed; overflow-wrap: anywhere; }
   .form-message-error { @apply border-danger text-danger; }
@@ -122,3 +124,266 @@
 @media (prefers-reduced-motion: no-preference) {
   .button, .nav-link, .icon-button { transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease; }
 }
+
+@layer components {
+  .spin { @apply animate-spin; }
+  .button-danger { @apply border-danger bg-danger hover:border-danger/90 hover:bg-danger/90; color: rgb(var(--color-on-primary)); }
+  .text-button { @apply inline-flex min-h-10 items-center gap-1.5 border-0 bg-transparent p-0 text-sm font-medium text-primary-ink underline-offset-4 hover:underline; }
+  .inline-help { @apply mt-3 text-sm leading-relaxed text-ink-muted; }
+
+  .catalog-filters { @apply mb-6 rounded-panel border border-line bg-surface p-5 sm:p-6; }
+  .filter-heading { @apply mb-5 flex items-center gap-2; }
+  .filter-heading h2 { @apply text-base tracking-tight; }
+  .filter-heading > svg { @apply text-primary-ink; }
+  .filter-grid { @apply grid gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_minmax(11rem,1fr)_minmax(11rem,1fr)]; }
+  .filter-grid .form-field { @apply mb-0; }
+  .filter-footer { @apply mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm text-ink-muted; }
+  .input-with-icon { @apply relative; }
+  .input-with-icon > svg { @apply pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted; }
+  .form-field .input-with-icon input { @apply pl-10; }
+
+  .catalog-status { @apply mb-4 flex flex-wrap justify-between gap-2 text-sm text-ink-muted; }
+  .resource-grid { @apply grid gap-5 md:grid-cols-2 xl:grid-cols-3; }
+  .resource-card { @apply overflow-hidden rounded-card border border-line bg-surface; }
+  .resource-card-link { @apply block h-full; }
+  .resource-card:hover { @apply border-primary-mid; }
+  .resource-media { @apply relative h-44 border-b border-line bg-primary-soft; }
+  .resource-media img { @apply h-full w-full object-cover; }
+  .resource-placeholder { @apply flex h-full flex-col items-center justify-center gap-3 px-4 text-primary-ink; }
+  .resource-placeholder > span { @apply text-center text-xs font-semibold uppercase tracking-[0.18em]; }
+  .resource-placeholder.large { @apply min-h-64; }
+  .resource-media-badge { @apply absolute left-3 top-3; }
+  .resource-card-body { @apply p-5; }
+  .resource-card-topline { @apply mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-ink-muted; }
+  .resource-card-topline > span:first-child { @apply font-semibold uppercase tracking-wider; }
+  .availability-indicator { @apply inline-flex min-w-0 items-center gap-1.5 leading-snug; }
+  .availability-dot { @apply h-2 w-2 shrink-0 rounded-full bg-ink-muted; }
+  .availability-dot.free { @apply bg-success; }
+  .availability-dot.partial { @apply bg-warning; }
+  .availability-dot.busy { @apply bg-danger; }
+  .availability-dot.loading { @apply bg-primary; }
+  .availability-dot.maintenance { @apply bg-ink-muted; }
+  .resource-card h2 { @apply text-xl leading-snug tracking-tight; }
+  .resource-card h2 a:hover { @apply underline; }
+  .resource-description { @apply mt-2 line-clamp-3 text-sm leading-relaxed text-ink-muted; }
+  .resource-meta { @apply mt-4 flex flex-col gap-2 text-sm text-ink-muted; }
+  .resource-meta li { @apply flex items-start gap-2; }
+  .resource-meta svg { @apply mt-0.5; }
+
+  .loading-block { @apply flex min-h-40 items-center justify-center gap-3 rounded-panel border border-line bg-surface p-6 text-sm text-ink-muted; }
+  .state-panel { @apply flex flex-wrap items-start gap-4 rounded-panel border border-line bg-surface p-5; }
+  .state-panel > svg { @apply mt-0.5; }
+  .state-panel h3 { @apply text-base; }
+  .state-panel p { @apply mt-1 text-sm leading-relaxed text-ink-muted; }
+  .state-panel > .button { @apply ml-auto; }
+  .state-error { @apply border-danger/40 bg-danger/5; }
+  .state-error > svg { @apply text-danger; }
+  .state-empty { @apply flex min-h-64 flex-col items-center justify-center border-dashed px-6 py-10 text-center; }
+  .state-empty > svg { @apply text-primary-ink; }
+  .state-empty h3 { @apply mt-4 text-lg; }
+  .state-empty p { @apply mt-2 max-w-lg; }
+  .state-empty > .button, .state-empty > a { @apply mt-5 ml-0; }
+  .skeleton-card { @apply pointer-events-none; }
+  .skeleton-media { @apply h-44 border-b border-line bg-raised; animation: skeleton-pulse 1.4s ease-in-out infinite; }
+  .skeleton-body { @apply p-5; }
+  .skeleton-body span { @apply mb-3 block h-3 rounded-control bg-raised; animation: skeleton-pulse 1.4s ease-in-out infinite; }
+  .skeleton-body span:nth-child(1) { @apply w-3/4; }
+  .skeleton-body span:nth-child(2) { @apply w-full; }
+  .skeleton-body span:nth-child(3) { @apply mb-0 w-1/2; }
+
+  .space-detail > .breadcrumb, .reservation-detail > .breadcrumb { @apply mb-7; }
+  .space-detail .breadcrumb a, .reservation-detail .breadcrumb a { @apply inline-flex items-center gap-2 font-medium text-primary-ink; }
+  .space-hero { @apply grid overflow-hidden rounded-panel border border-line bg-surface lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]; }
+  .space-hero-media { @apply min-h-64 border-b border-line bg-primary-soft lg:border-b-0 lg:border-r; }
+  .space-hero-media img { @apply h-full w-full object-cover; }
+  .space-hero-info { @apply p-5 sm:p-8; }
+  .space-hero-info h1 { @apply mt-2; }
+  .space-facts { @apply mt-6 flex flex-col gap-3 text-sm; }
+  .space-facts li { @apply flex items-start gap-2.5; }
+  .space-facts svg { @apply mt-0.5 text-primary-ink; }
+  .space-booking-layout { @apply mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(22rem,1fr)]; }
+  .availability-panel, .reservation-panel, .detail-panel { @apply min-w-0 rounded-panel border border-line bg-surface p-5 sm:p-6; }
+  .reservation-panel { @apply xl:sticky xl:top-6; }
+  .panel-heading { @apply mb-4 flex items-start justify-between gap-4; }
+  .panel-heading h2 { @apply text-xl tracking-tight; }
+  .panel-heading > svg { @apply mt-1 text-primary-ink; }
+  .panel-heading .eyebrow { @apply mb-1; }
+  .panel-intro { @apply mb-4 text-sm leading-relaxed text-ink-muted; }
+  .selected-day { @apply mt-6 border-t border-line pt-5; }
+  .selected-day-heading { @apply mb-4 flex flex-wrap items-start justify-between gap-2; }
+  .selected-day-heading h3 { @apply text-base; }
+  .selected-day-heading p { @apply mt-1 max-w-xl text-sm leading-relaxed text-ink-muted; }
+  .timezone-note { @apply mt-3 block text-xs text-ink-muted; }
+  .empty-inline { @apply flex min-h-28 items-center justify-center gap-3 rounded-control border border-dashed border-line bg-canvas px-4 text-sm text-ink-muted; }
+  .selection-feedback { @apply mt-4 rounded-control border border-primary-mid bg-primary-soft px-3 py-2 text-sm; }
+  .calendar-error { @apply mt-4 flex-wrap; }
+  .calendar-error .button { @apply ml-auto; }
+
+  .availability-legend { @apply mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-muted; }
+  .availability-legend li { @apply inline-flex items-center gap-1.5; }
+  .legend-swatch { @apply inline-block h-3 w-3 rounded-sm border border-line; }
+  .legend-free { @apply border-success/50 bg-success; }
+  .legend-partial, .legend-review { @apply border-warning/50 bg-warning; }
+  .legend-busy { @apply border-danger/50 bg-danger; }
+  .legend-blocked { @apply border-ink-muted/40 bg-ink-muted/20; }
+
+  .calendar-wrap { @apply relative mt-1 rounded-control border border-line bg-canvas p-2 sm:p-4; }
+  .calendar-wrap .rdp-root {
+    width: 100%; color: rgb(var(--color-ink));
+    --rdp-accent-color: rgb(var(--color-primary));
+    --rdp-accent-background-color: rgb(var(--color-primary-soft));
+    --rdp-today-color: rgb(var(--color-primary-ink));
+    --rdp-day-width: clamp(2rem, 8.5vw, 2.75rem);
+    --rdp-day-height: clamp(2rem, 8.5vw, 2.75rem);
+    --rdp-day_button-width: calc(clamp(2rem, 8.5vw, 2.75rem) - 2px);
+    --rdp-day_button-height: calc(clamp(2rem, 8.5vw, 2.75rem) - 2px);
+    --rdp-day_button-border-radius: var(--radius-control);
+    --rdp-weekday-opacity: 1;
+    --rdp-disabled-opacity: 0.45;
+  }
+  .calendar-wrap .rdp-months { display: block; width: 100%; max-width: 32rem; margin-inline: auto; }
+  .calendar-wrap .rdp-month { width: 100%; }
+  .calendar-wrap .rdp-month_grid { width: 100%; table-layout: fixed; }
+  .calendar-wrap .rdp-month_caption { @apply text-base font-semibold; }
+  .calendar-wrap .rdp-weekday { @apply text-xs font-medium text-ink-muted; padding: 0.35rem 0; }
+  .calendar-wrap .rdp-day_button { @apply relative text-sm text-ink; }
+  .calendar-wrap .rdp-day_button:hover:not(:disabled) { @apply bg-primary-soft; }
+  .calendar-wrap .rdp-day_button::after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px;
+    border-radius: 999px; background: transparent; transform: translateX(-50%); }
+  .calendar-wrap .space-day-free .rdp-day_button::after { @apply bg-success; }
+  .calendar-wrap .space-day-partial .rdp-day_button { @apply bg-warning/5; }
+  .calendar-wrap .space-day-partial .rdp-day_button::after { @apply bg-warning; }
+  .calendar-wrap .space-day-busy .rdp-day_button { @apply bg-danger/5; }
+  .calendar-wrap .space-day-busy .rdp-day_button::after { @apply bg-danger; }
+  .calendar-wrap .rdp-selected .rdp-day_button { border-color: rgb(var(--color-primary)); background: rgb(var(--color-primary));
+    color: rgb(var(--color-on-primary)); }
+  .calendar-wrap .rdp-selected .rdp-day_button::after { background: rgb(var(--color-on-primary)); }
+  .calendar-wrap .rdp-today:not(.rdp-selected) .rdp-day_button { @apply font-bold text-primary-ink; }
+  .calendar-wrap .rdp-button_previous, .calendar-wrap .rdp-button_next { @apply rounded-control text-ink-muted hover:bg-raised hover:text-ink; }
+  .calendar-wrap .rdp-chevron { fill: currentColor; }
+  .calendar-wrap .calendar-loading { @apply absolute bottom-3 right-3 flex items-center gap-1.5 rounded-control border border-line bg-surface px-2.5 py-1.5 text-xs text-ink-muted; }
+  .calendar-maintenance .rdp-root { opacity: 0.7; }
+
+  .time-slot-grid { @apply mt-4; }
+  .slot-group + .slot-group { @apply mt-5; }
+  .slot-group h3 { @apply mb-2 text-sm font-medium; }
+  .slot-grid { @apply grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-7; }
+  .slot-button { @apply flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-control border border-line bg-surface px-1 py-1.5 text-center text-xs; }
+  .slot-time { @apply text-[0.8125rem] font-semibold; }
+  .slot-state { @apply text-[0.6875rem] leading-tight text-ink-muted; }
+  .slot-button.slot-libre:hover { @apply border-primary-mid bg-primary-soft; }
+  .slot-button:disabled { cursor: not-allowed; }
+  .slot-button.slot-en_revision { @apply border-warning/40 bg-warning/10 text-warning; }
+  .slot-button.slot-ocupado { @apply border-danger/40 bg-danger/10 text-danger; }
+  .slot-button.slot-bloqueado { @apply border-dashed bg-raised text-ink-muted; }
+  .slot-button.slot-en_revision .slot-state, .slot-button.slot-ocupado .slot-state { color: inherit; }
+  .slot-button.slot-selected { @apply border-primary bg-primary; color: rgb(var(--color-on-primary)); }
+  .slot-button.slot-selected .slot-state { color: rgb(var(--color-on-primary)); opacity: 0.85; }
+  .slot-clear { @apply mt-4; }
+
+  .reservation-form fieldset { @apply m-0 min-w-0 border-0 p-0; }
+  .selection-summary { @apply mb-5 flex items-start gap-3 rounded-control border border-line bg-canvas p-3 text-sm; }
+  .selection-summary > svg { @apply mt-0.5 text-ink-muted; }
+  .selection-summary strong { @apply block font-medium; }
+  .selection-summary span { @apply mt-1 block text-ink-muted; }
+  .selection-summary.selection-complete { @apply border-primary-mid bg-primary-soft; }
+  .selection-summary.selection-complete > svg { @apply text-primary-ink; }
+  .form-field textarea { @apply min-h-28 w-full rounded-control border border-line bg-canvas px-3 py-2.5 text-base text-ink; }
+  .form-field textarea::placeholder { @apply text-ink-muted; }
+  .field-support { @apply flex items-start justify-between gap-3; }
+  .field-support .field-hint { @apply mt-0; }
+  .field-support > span { @apply mt-2 shrink-0 text-xs text-ink-muted; }
+  .submit-note { @apply mt-3 text-center text-xs text-ink-muted; }
+  .session-check { @apply mb-4 flex items-center gap-2 text-sm text-ink-muted; }
+
+  .notice-info, .notice-warning, .notice-maintenance, .notice-error, .notice-success { @apply rounded-control border p-4 text-ink; }
+  .notice-info { @apply border-primary-mid bg-primary-soft; }
+  .notice-warning { @apply border-warning/40 bg-warning/10; }
+  .notice-maintenance { @apply border-line bg-raised; }
+  .notice-error { @apply border-danger/40 bg-danger/5; }
+  .notice-success { @apply border-success/40 bg-success/5; }
+  .notice-info > svg { @apply text-primary-ink; }
+  .notice-warning > svg { @apply text-warning; }
+  .notice-maintenance > svg { @apply text-ink-muted; }
+  .notice-error > svg { @apply text-danger; }
+  .notice-success > svg { @apply text-success; }
+  .notice p { @apply mt-1; }
+  .notice .button { @apply mt-3; }
+  .notice > .text-button { @apply ml-auto mt-0; }
+  .notice-actions { @apply mt-3 flex flex-wrap gap-2; }
+  .notice-actions .button { @apply mt-0; }
+  .conflict-alternatives { @apply mt-3 border-t border-line pt-3; }
+  .conflict-alternatives > p { @apply mb-2 text-sm font-medium text-ink; }
+  .conflict-alternatives > div { @apply flex flex-wrap gap-2; }
+  .conflict-alternatives .button { @apply mt-0; }
+  .reservation-success { @apply rounded-panel border border-primary-mid bg-surface p-6 sm:p-7; }
+  .success-icon { @apply mb-4 inline-flex h-14 w-14 items-center justify-center rounded-full border border-success/30 bg-success/10 text-success; }
+  .reservation-success h2 { @apply text-2xl tracking-tight; }
+  .reservation-success > p:not(.eyebrow) { @apply mt-2 text-sm leading-relaxed text-ink-muted; }
+  .reservation-summary { @apply my-5 divide-y divide-line border-y border-line; }
+  .reservation-summary > div { @apply grid gap-1 py-3 sm:grid-cols-[8rem_minmax(0,1fr)]; }
+  .reservation-summary dt { @apply text-sm text-ink-muted; }
+  .reservation-summary dd { @apply text-sm font-medium; overflow-wrap: anywhere; }
+  .success-actions { @apply flex flex-wrap gap-3; }
+
+  .status-badge { @apply inline-flex items-center rounded-pill border px-2.5 py-1 text-xs font-semibold leading-none; }
+  .status-pendiente { @apply border-warning/40 bg-warning/10 text-warning; }
+  .status-aprobada { @apply border-success/40 bg-success/10 text-success; }
+  .status-en_curso { @apply border-primary/40 bg-primary-soft text-primary-ink; }
+  .status-finalizada { @apply border-line bg-raised text-ink-muted; }
+  .status-rechazada { @apply border-danger/40 bg-danger/10 text-danger; }
+  .status-cancelada { @apply border-line bg-canvas text-ink-muted; }
+  .status-mantenimiento { @apply border-line bg-raised text-ink-muted; }
+
+  .list-toolbar { @apply mb-5 flex flex-wrap items-end justify-between gap-4; }
+  .list-toolbar .form-field { @apply mb-0 min-w-56; }
+  .list-toolbar > p { @apply text-sm text-ink-muted; }
+  .reservation-list { @apply flex flex-col gap-4; }
+  .reservation-card { @apply rounded-panel border border-line bg-surface p-5 sm:p-6; }
+  .reservation-card-head { @apply flex flex-wrap items-start justify-between gap-3; }
+  .reservation-card-head .eyebrow { @apply mb-1; }
+  .reservation-card h2 { @apply text-xl tracking-tight; }
+  .reservation-card h2 a:hover { @apply underline; }
+  .reservation-meta { @apply mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-muted; }
+  .reservation-meta li { @apply flex items-center gap-2; }
+  .reservation-reason { @apply mt-4 border-l-2 border-line pl-3 text-sm leading-relaxed text-ink-muted; }
+  .reservation-actions { @apply mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4; }
+
+  .detail-heading { @apply mb-6 flex flex-wrap items-start justify-between gap-4; }
+  .detail-heading h1 { @apply mt-1; }
+  .detail-grid { @apply grid items-start gap-6 xl:grid-cols-2; }
+  .detail-list { @apply border-t border-line; }
+  .detail-list > div { @apply border-b border-line py-3; }
+  .detail-list dt { @apply flex items-center gap-2 text-sm text-ink-muted; }
+  .detail-list dd { @apply mt-1.5 text-base; overflow-wrap: anywhere; }
+  .detail-list-wide { @apply sm:col-span-2; }
+  .status-timeline { @apply relative m-0 flex list-none flex-col gap-0 border-l border-line p-0 pl-6; }
+  .status-timeline li { @apply relative pb-6; }
+  .status-timeline li:last-child { @apply pb-0; }
+  .status-timeline li > span { @apply absolute -left-[1.9rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-line; }
+  .status-timeline li.complete > span { @apply bg-success; }
+  .status-timeline li.current > span { @apply bg-primary; }
+  .status-timeline strong { @apply text-sm font-medium; }
+  .status-timeline p { @apply mt-1 text-sm text-ink-muted; }
+  .detail-actions { @apply mt-6 flex flex-wrap gap-3 border-t border-line pt-5; }
+  .page-detail-loading { @apply py-10; }
+
+  .confirm-dialog { @apply m-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100%-2rem))] overflow-auto rounded-panel border border-line bg-surface p-5 text-ink; }
+  .confirm-dialog::backdrop { background: rgb(0 0 0 / 0.65); }
+  .confirm-heading { @apply flex items-start gap-3; }
+  .confirm-heading h2 { @apply text-lg tracking-tight; }
+  .confirm-heading .icon-button { @apply -mr-2 -mt-2 ml-auto; }
+  .confirm-icon { @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-danger/30 bg-danger/10 text-danger; }
+  .confirm-body { @apply mb-5 mt-4 text-sm leading-relaxed text-ink-muted; }
+  .confirm-body strong { @apply font-medium text-ink; }
+  .confirm-body p + p { @apply mt-2; }
+  .confirm-actions { @apply flex flex-wrap justify-end gap-3; }
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+
+

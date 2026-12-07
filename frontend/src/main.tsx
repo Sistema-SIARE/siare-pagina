@@ -1,20 +1,39 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ThemeProvider } from './context/ThemeContext';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { App } from './App';
+import 'react-day-picker/style.css';
 import './styles/index.css';
 import { consumeAuthLink, type AuthLink } from './services/auth-forms';
+import { ApiError } from './services/api';
+import { reservationKeys } from './hooks/useReservations';
 
 // Leer y borrar credenciales antes de montar el router.
 const initialAuthLink = consumeAuthLink(window.location.href);
 if (initialAuthLink.cleanUrl) window.history.replaceState(window.history.state, '', initialAuthLink.cleanUrl);
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      retry: (count, error) => count < 1 &&
+        (!(error instanceof ApiError) || error.status === 0 || error.status >= 500),
+    },
+  },
+});
+
 /** Un enlace de correo puede llegar con la pestaña de acceso ya abierta. */
 function Root() {
   const [authLink, setAuthLink] = useState<AuthLink>(initialAuthLink);
+  const { user } = useAuth();
+  const client = useQueryClient();
+  useEffect(() => {
+    client.removeQueries({ queryKey: reservationKeys.all });
+  }, [user?.id, client]);
   useEffect(() => {
     const onHashChange = () => {
       const next = consumeAuthLink(window.location.href);
@@ -31,9 +50,11 @@ function Root() {
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ThemeProvider>
-      <BrowserRouter>
-        <AuthProvider><Root /></AuthProvider>
-      </BrowserRouter>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <AuthProvider><Root /></AuthProvider>
+        </BrowserRouter>
+      </QueryClientProvider>
     </ThemeProvider>
   </React.StrictMode>,
 );

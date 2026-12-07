@@ -52,6 +52,68 @@ export interface Reservation {
   revisado_en: string | null; created_at: string; updated_at: string;
 }
 
+export interface ReservationRequester {
+  nombre: string;
+  apellidos: string;
+  tipo_usuario: TipoUsuario;
+}
+
+export interface ReservationResource {
+  nombre: string;
+  ubicacion: string;
+}
+
+/** Respuesta privada de reservas: incluye solo el resumen permitido de personas y recursos. */
+export interface ReservationView extends Reservation {
+  solicitante: ReservationRequester | null;
+  recurso: ReservationResource | null;
+}
+
+export interface CreateReservationInput {
+  id_recurso: string;
+  fecha: string;
+  hora_inicio: string;
+  hora_fin: string;
+  motivo: string;
+  asistentes_estimados: number;
+}
+
+export type SlotStatus = 'libre' | 'en_revision' | 'ocupado' | 'bloqueado';
+export interface AvailabilitySlot {
+  hora_inicio: string;
+  hora_fin: string;
+  estado: SlotStatus;
+}
+
+export interface DayAvailability {
+  id_recurso: string;
+  fecha: string;
+  zona_horaria: string;
+  bloqueado: boolean;
+  franjas: AvailabilitySlot[];
+}
+
+export interface CalendarDay {
+  fecha: string;
+  bloqueado: boolean;
+  franjas: AvailabilitySlot[];
+}
+
+export interface ResourceCalendar {
+  id_recurso: string;
+  desde: string;
+  hasta: string;
+  zona_horaria: string;
+  dias: CalendarDay[];
+}
+
+export interface ResourceFilters {
+  tipo?: ResourceType;
+  categoria?: string;
+  q?: string;
+  disponible?: boolean;
+}
+
 export type LoanStatus = 'pendiente' | 'autorizado' | 'entregado' | 'devuelto' | 'rechazado' | 'cancelado';
 export interface Loan {
   id: string; id_usuario: string; id_agente: string | null; motivo: string;

@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
 import { Building2, CalendarCheck2, ClipboardList, Clock3, Monitor, ShieldCheck } from 'lucide-react';
+import { dateKey, formatDateLong, institutionalToday } from '../utils/dates.js';
 
 export function Home() {
-  const date = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  const today = institutionalToday();
+  const date = formatDateLong(today);
   return <>
     <div className="page-heading">
       <div><p className="eyebrow">Tu comunidad, mejor organizada</p><h1>Recursos para tus ideas.</h1><p className="page-description">Un solo lugar para apartar espacios y solicitar el equipo que necesitas.</p></div>
-      <time className="today" dateTime={new Date().toLocaleDateString('en-CA')}><CalendarCheck2 size={18} aria-hidden="true" />{date}</time>
+      <time className="today" dateTime={dateKey(today)}><CalendarCheck2 size={18} aria-hidden="true" />{date}</time>
     </div>
 
     <section aria-labelledby="explore-title">
@@ -28,7 +30,7 @@ export function Home() {
       <div className="process-grid">
         <div className="process-item"><ClipboardList size={22} aria-hidden="true" /><div><h3>Elige y solicita</h3><p>Encuentra un recurso y señala cuándo lo necesitas.</p></div></div>
         <div className="process-item"><ShieldCheck size={22} aria-hidden="true" /><div><h3>Tu área lo revisa</h3><p>El encargado valida la disponibilidad y los detalles.</p></div></div>
-        <div className="process-item"><CalendarCheck2 size={22} aria-hidden="true" /><div><h3>Consulta la respuesta</h3><p>Da seguimiento a cada apartado desde Mis solicitudes.</p></div></div>
+        <div className="process-item"><CalendarCheck2 size={22} aria-hidden="true" /><div><h3>Consulta la respuesta</h3><p>Da seguimiento a cada apartado desde Mis reservas.</p></div></div>
       </div>
     </section>
 

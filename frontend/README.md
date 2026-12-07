@@ -1,7 +1,8 @@
 # Frontend de SIARE
 
-Pasos 1 a 3 del plan: base React, tokens, Tailwind, layout institucional, sesión
-con rutas protegidas por rol y formularios de acceso.
+Pasos 1 a 4 del plan: base React, tokens, Tailwind, layout institucional, sesión
+con rutas protegidas por rol, formularios de acceso, catálogo de espacios,
+calendario de disponibilidad y solicitud/cancelación de reservas.
 Modo oscuro por defecto, azul de acción, superficies neutras y sin sombras ni
 degradados. Se conserva el nombre SIARE sin símbolo. El tema claro es opcional y
 la preferencia se guarda en este navegador.
@@ -53,12 +54,23 @@ compilación local en el puerto 5152. Detén `dev` antes de usar `preview`.
   pantalla. El destino posterior al ingreso solo acepta rutas internas permitidas
   para el rol verificado.
 
-Las rutas de espacios, equipos, solicitudes y paneles muestran un aviso de próxima
-disponibilidad. El acceso, el registro y la recuperación ya están implementados;
-los catálogos, el calendario y las operaciones de los paneles se implementarán en
-sus fases. No se presentan existencias, reservas o usuarios ficticios como datos
-reales. El visitante sin tokens puede navegar por las rutas públicas aunque la API
-esté detenida.
+- Catálogo público de espacios (`/espacios`) con filtros por búsqueda, categoría
+  y capacidad mínima, e indicador de disponibilidad del día.
+- Detalle de espacio (`/espacios/:id`) con calendario mensual (`react-day-picker`),
+  franjas de 30 minutos de 07:00 a 21:00 en zona `America/Mazatlan`, selección de
+  rango contiguo y formulario de solicitud (`POST /reservations`) con alternativas
+  ante conflictos `409 CONFLICTO_HORARIO`.
+- Seguimiento privado de apartados en `/account/reservations` y
+  `/account/reservations/:id` con filtro por estado, línea de tiempo y diálogo de
+  cancelación (`POST /reservations/:id/cancel`).
+- Limpieza de consultas privadas de reservas al cambiar o cerrar sesión.
+
+Las rutas de equipos (`/equipos`) y paneles (`/agente`, `/admin`) muestran un aviso
+de próxima disponibilidad. El acceso, el catálogo de espacios, las reservas y su
+seguimiento ya están implementados; los préstamos de equipos y las operaciones de
+los paneles se implementarán en sus fases. No se presentan existencias, reservas
+o usuarios ficticios como datos reales. El visitante sin tokens puede navegar por
+las rutas públicas aunque la API esté detenida.
 
 ## Reglas de sesión y permisos
 
@@ -74,8 +86,8 @@ guardados no habilitan una ruta privada sin consultar primero al servidor.
 
 | Ruta | Acceso |
 | --- | --- |
-| `/`, `/espacios`, `/equipos` | Público |
-| `/account/*` | Cualquier usuario autenticado |
+| `/`, `/espacios`, `/espacios/:id`, `/equipos` | Público |
+| `/account/*` (`/account/reservations`, `/account/reservations/:id`) | Cualquier usuario autenticado |
 | `/agente/*` | Solo `agente` |
 | `/admin/*` | Solo `administrador` |
 | `/login`, `/register` | Visitantes; con sesión redirigen al inicio del rol |
@@ -106,9 +118,10 @@ identidad y permisos en cada operación; sigue siendo la autoridad de acceso.
 ## Tecnologías y versiones
 
 React 18 y TypeScript 5.5 para componentes tipados; Tailwind 3 para los estilos;
-React Router para navegar sin recargar; Axios para HTTP; Lucide para iconos SVG. Se usa la familia
-`Inter, Segoe UI, Arial, sans-serif` según las fuentes instaladas, sin descargas
-de fuentes, fotografías ni imágenes generadas.
+React Router para navegar sin recargar; Axios para HTTP; TanStack Query para caché
+y mutaciones; `react-day-picker` y `date-fns` para el calendario mensual; Lucide para
+iconos SVG. Se usa la familia `Inter, Segoe UI, Arial, sans-serif` según las fuentes
+instaladas, sin descargas de fuentes, fotografías ni imágenes generadas.
 
 Se ajustaron dos versiones del documento al crear esta base desde cero:
 
@@ -120,8 +133,10 @@ Se ajustaron dos versiones del documento al crear esta base desde cero:
   [procesamiento de rutas](https://github.com/advisories/GHSA-x8j4-g9rr-8j87).
   Se utiliza en modo declarativo, compatible con React 18.
 
-Las versiones resueltas se conservan en `package-lock.json`. No se instalaron
-todavía las bibliotecas de consultas o calendario, que se agregarán cuando se usen.
+Las versiones resueltas se conservan en `package-lock.json`, incluyendo las
+bibliotecas de consultas (`@tanstack/react-query` 5.108.6) y calendario
+(`react-day-picker` 9.11.1 y `date-fns` 4.4.0) añadidas en el paso 4 sin alertas
+de `npm audit`.
 
 ## Conexión con el backend
 
@@ -139,12 +154,14 @@ privadas de Supabase al frontend ni a variables `VITE_*`.
 
 ## Archivos generados y validación
 
-`npm test` compila y ejecuta 28 pruebas con el runner nativo de Node y un servidor
+`npm test` compila y ejecuta 43 pruebas con el runner nativo de Node y un servidor
 HTTP aislado; no requiere Supabase, SQL ni archivos de usuarios. Cubren contratos
 HTTP, tokens adulterados o incompletos, vencimiento, renovación automática y
 concurrente, 401/403, fallos temporales, reintento, falta de almacenamiento,
 StrictMode, respuestas tardías después de cambiar o cerrar sesión, validación de
-los formularios, destinos internos por rol y procesamiento de enlaces de correo.
+los formularios de acceso y reserva, destinos internos por rol, procesamiento de
+enlaces de correo, franjas y calendario institucional (`America/Mazatlan`),
+alternativas ante conflictos y rutas de catálogo y reservas.
 
 `node_modules/` contiene dependencias necesarias para ejecutar y compilar; se
 reconstruye con `npm ci`. `dist/` es el resultado de `npm run build`. Ambas carpetas
@@ -162,5 +179,10 @@ ingreso sin perder los campos, destino protegido, registro y confirmación por
 correo, reenvío, correo duplicado, enlaces de confirmación y recuperación válidos,
 vencidos o rechazados, limpieza de tokens, botón para mostrar la contraseña y
 formularios móviles sin desbordamiento. Los 16 escenarios pasan; las capturas y el
-guion de comprobación no forman parte del proyecto. La conexión real sigue pendiente
-de configurar Supabase Auth/Storage y sus redirecciones.
+guion de comprobación no forman parte del proyecto.
+
+En el paso 4 se validaron los contratos HTTP, utilidades de fechas/franjas,
+validación de formulario de reserva y compilación de producción (`npm test` con 43
+pruebas y `npm run build`). La verificación visual en Chrome del paso 4 quedó
+pendiente por no estar activa la depuración remota de Chrome, y la conexión real
+sigue pendiente de configurar Supabase Auth/Storage y sus redirecciones.
