@@ -427,6 +427,23 @@
   .dialog-form { @apply mt-4 flex flex-col gap-4; }
   .dialog-form-body { @apply flex flex-col gap-4; }
   .dialog-form select { @apply min-h-11 w-full rounded-control border border-line bg-canvas px-3 text-base text-ink; }
+
+  .admin-links-grid { @apply mt-6 xl:grid-cols-2; }
+  .admin-user-filters { @apply md:grid-cols-2 xl:grid-cols-4; }
+  .tab-strip { @apply mb-5 flex flex-wrap gap-2 border-b border-line pb-3; }
+  .tab-button { @apply inline-flex min-h-10 items-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink-muted hover:text-ink; }
+  .tab-button.active { @apply border-primary bg-primary text-white; }
+  .report-section { @apply mt-8; }
+  .peak-hours-panel { @apply mt-6 rounded-panel border border-line bg-surface p-5; }
+  .peak-hours-panel h3 { @apply mb-4 text-base font-semibold; }
+  .peak-bars { @apply m-0 flex list-none flex-col gap-3 p-0; }
+  .peak-bars li { @apply grid items-center gap-3 sm:grid-cols-[4rem_minmax(0,1fr)_8rem]; }
+  .peak-hour-label { @apply text-sm font-medium; }
+  .peak-bar-track { @apply h-3 w-full overflow-hidden rounded-pill bg-raised; }
+  .peak-bar-fill { @apply h-full rounded-pill bg-primary; }
+  .peak-hour-value { @apply text-right text-xs text-ink-muted; }
+  .audit-detail { @apply block max-w-md break-all text-xs text-ink-muted; }
+  .pagination-bar { @apply mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted; }
 }
 
 @keyframes skeleton-pulse {

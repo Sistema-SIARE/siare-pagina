@@ -58,7 +58,12 @@ Se inició con autorización después de los ocho pasos del backend, conforme a
    autorización de receptor, entrega, cancelación y devolución con condición/daño;
    e inventario de equipos (`/agente/inventory`) con ajuste de existencias y
    estado. Pruebas locales y compilación de producción aprobadas.
-7. Panel administrador: pendiente.
+7. Panel administrador: completado. Resumen general (`/admin`), gestión de usuarios
+   (`/admin/users`) con alta, edición de rol/tipo/área/estado y baja lógica;
+   catálogo administrativo (`/admin/resources`) para espacios, equipos, categorías
+   y carga de imágenes multipart a Storage; reportes de uso y préstamos (`/admin/reports`)
+   con exportación CSV segura; y bitácora de auditoría paginada (`/admin/audit`).
+   Pruebas locales y compilación de producción aprobadas.
 8. Responsive, accesibilidad y pulido final: pendiente.
 
 Se mantienen las preferencias del usuario sobre el documento: modo oscuro,
@@ -66,6 +71,5 @@ azul fuerte, sin sombras ni degradados y nombre SIARE sin símbolo. La base nuev
 usa Vite 6.4 y React Router 7 por soporte y correcciones de seguridad; los detalles
 están en `frontend/README.md`. El cliente de sesión ya utiliza los contratos de la
 API, pero faltan credenciales reales para verificar Supabase. Los formularios de acceso, los catálogos de espacios y equipos, las reservas, los
-préstamos, su seguimiento y el panel operativo del encargado de área ya están
-disponibles; el panel de administración todavía muestra un aviso de próxima
-disponibilidad.
+préstamos, el panel del encargado de área y el panel de administración ya están
+implementados. Falta el cierre de responsive, accesibilidad y pulido final (paso 8).

@@ -196,3 +196,141 @@ export interface AdjustInventoryInput {
   cantidad_disponible?: number;
   estado?: Resource['estado'];
 }
+
+export interface AdminUserFilters {
+  rol?: Role | '';
+  tipo_usuario?: TipoUsuario | '';
+  estado?: 'activo' | 'inactivo' | '';
+  q?: string;
+}
+
+export interface AdminCreateUserInput {
+  email: string;
+  password: string;
+  nombre: string;
+  apellidos: string;
+  matricula: string;
+  tipo_usuario: TipoUsuario;
+  departamento: string;
+  telefono: string;
+  rol: Role;
+}
+
+export interface AdminUpdateUserInput {
+  rol?: Role;
+  tipo_usuario?: TipoUsuario;
+  departamento?: string;
+  estado?: 'activo' | 'inactivo';
+}
+
+export interface AdminCreateResourceInput {
+  nombre: string;
+  descripcion: string;
+  tipo: ResourceType;
+  id_categoria: string;
+  ubicacion: string;
+  capacidad: number;
+  cantidad_total: number;
+  estado: Resource['estado'];
+  activo: boolean;
+}
+
+export interface AdminUpdateResourceInput {
+  nombre: string;
+  descripcion: string;
+  tipo: ResourceType;
+  id_categoria: string;
+  ubicacion: string;
+  capacidad: number;
+  estado?: Resource['estado'];
+  activo?: boolean;
+}
+
+export interface AdminCategoryInput {
+  nombre: string;
+  tipo: ResourceType;
+  activo: boolean;
+}
+
+export interface AdminStats {
+  generado_en: string;
+  zona_horaria: string;
+  usuarios: { total: number; activos: number; por_rol: Record<Role, number> };
+  recursos: { total: number; activos: number; espacios: number; equipos: number };
+  reservas: { total: number; por_estado: Record<ReservationStatus, number> };
+  prestamos: { total: number; activos: number; vencidos: number; devueltos: number; por_estado: Record<LoanStatus, number> };
+}
+
+export interface SpaceUsageRow {
+  id_recurso: string;
+  nombre: string;
+  total: number;
+  por_estado: Record<ReservationStatus, number>;
+  horas_solicitadas: number;
+  horas_confirmadas: number;
+}
+
+export interface PeakHourRow {
+  hora: string;
+  minutos_reservados: number;
+  reservas: number;
+}
+
+export interface UsageReport {
+  generado_en: string;
+  periodo: { desde: string; hasta: string; zona_horaria: string };
+  total: number;
+  por_estado: Record<ReservationStatus, number>;
+  horas_solicitadas: number;
+  horas_confirmadas: number;
+  por_espacio: SpaceUsageRow[];
+  horas_pico: PeakHourRow[];
+}
+
+export interface EquipmentDemandRow {
+  id_recurso: string;
+  nombre: string;
+  solicitudes: number;
+  unidades_solicitadas: number;
+  unidades_autorizadas: number;
+  unidades_devueltas: number;
+}
+
+export interface LoansReport {
+  generado_en: string;
+  periodo: { desde: string; hasta: string; zona_horaria: string };
+  total: number;
+  por_estado: Record<LoanStatus, number>;
+  activos: number;
+  vencidos: number;
+  devueltos: number;
+  equipos_mas_solicitados: EquipmentDemandRow[];
+}
+
+export type AuditEntity = 'usuario' | 'recurso' | 'categoria' | 'reserva' | 'prestamo';
+
+export interface AuditQuery {
+  desde?: string;
+  hasta?: string;
+  accion?: string;
+  entidad?: AuditEntity | '';
+  id_usuario?: string;
+  id_entidad?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface AuditEvent {
+  id: string;
+  id_usuario: string;
+  accion: string;
+  entidad: string;
+  id_entidad: string;
+  detalle: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AuditPage {
+  events: AuditEvent[];
+  pagination: { page: number; limit: number; total: number; pages: number };
+}

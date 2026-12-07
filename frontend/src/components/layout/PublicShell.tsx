@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Building2, CalendarDays, CircleHelp, Home, LogIn, LogOut, Menu, Monitor, Moon, Package, Settings2, ShieldCheck, Sun, Wrench, X } from 'lucide-react';
+import { BarChart3, Building2, CalendarDays, CircleHelp, FileText, Home, LogIn, LogOut, Menu, Monitor, Moon, Package, Settings2, ShieldCheck, Sun, Users, Wrench, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -61,6 +61,20 @@ function Navigation({ close }: { close?: () => void }) {
             <Wrench size={20} aria-hidden="true" />Inventario
           </NavLink>
         </>}
+        {user?.role === 'administrador' && <>
+          <NavLink to="/admin/users" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+            <Users size={20} aria-hidden="true" />Usuarios
+          </NavLink>
+          <NavLink to="/admin/resources" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+            <Building2 size={20} aria-hidden="true" />Recursos y categorías
+          </NavLink>
+          <NavLink to="/admin/reports" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+            <BarChart3 size={20} aria-hidden="true" />Reportes
+          </NavLink>
+          <NavLink to="/admin/audit" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+            <FileText size={20} aria-hidden="true" />Auditoría
+          </NavLink>
+        </>}
       </>}
     </nav>
     <div className="sidebar-footer">
@@ -97,6 +111,11 @@ export function PublicShell() {
     : location.pathname === '/agente/loans' ? 'Préstamos de área'
     : location.pathname === '/agente/inventory' ? 'Inventario de equipos'
     : location.pathname.startsWith('/agente') ? 'Panel de área'
+    : location.pathname === '/admin' ? 'Administración'
+    : location.pathname === '/admin/users' ? 'Usuarios institucionales'
+    : location.pathname === '/admin/resources' ? 'Recursos y categorías'
+    : location.pathname === '/admin/reports' ? 'Reportes'
+    : location.pathname === '/admin/audit' ? 'Auditoría'
     : location.pathname.startsWith('/admin') ? 'Administración'
     : location.pathname === '/login' ? 'Acceso institucional'
     : location.pathname === '/register' ? 'Crear cuenta'

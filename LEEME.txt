@@ -31,12 +31,13 @@ Las cuentas de ejemplo anteriores pertenecen solamente a la demo.
 La interfaz nueva ya incluye el cliente de sesion y los formularios de acceso.
 Falta configurar credenciales reales de Supabase para usar cuentas y correos reales.
 
-FRONTEND NUEVO (PASOS 1 A 6)
+FRONTEND NUEVO (PASOS 1 A 7)
 
 La carpeta "frontend" contiene la base React con navegacion, modo oscuro,
 estilos institucionales, proteccion de rutas por rol, formularios de acceso,
-catalogos de espacios y equipos, reservas, prestamos y panel del encargado de
-area (reservas, prestamos e inventario). Requiere Node.js 22.9 o posterior.
+catalogos de espacios y equipos, reservas, prestamos, panel del encargado de
+area y panel de administracion (usuarios, recursos, categorias, imagenes,
+reportes y auditoria). Requiere Node.js 22.9 o posterior.
 
 Desde una terminal en esta carpeta:
     cd frontend
@@ -47,8 +48,7 @@ Abre http://127.0.0.1:5152. Para detenerlo, pulsa Ctrl+C.
 Las siguientes veces basta ejecutar npm run dev desde "frontend".
 Lee "frontend/README.md" para los detalles.
 
-La logica de sesion, acceso, catalogos, seguimiento y panel del agente ya estan
-implementados y probados contra respuestas simuladas. La conexion real y el envio
-de correos requieren configurar Supabase y ejecutar el backend. El panel de
-administracion se habilitara en el siguiente paso. Las cuentas de prueba de arriba
-solo sirven en la demo antigua.
+Todos los modulos funcionales del frontend ya estan implementados y probados
+contra respuestas simuladas. La conexion real, el envio de correos y la carga de
+imagenes requieren configurar Supabase y ejecutar el backend. Las cuentas de
+prueba de arriba solo sirven en la demo antigua.

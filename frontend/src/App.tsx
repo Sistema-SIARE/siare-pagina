@@ -19,6 +19,11 @@ import { AgentDashboard } from './pages/agent/AgentDashboard';
 import { AgentReservations } from './pages/agent/AgentReservations';
 import { AgentLoans } from './pages/agent/AgentLoans';
 import { AgentInventory } from './pages/agent/AgentInventory';
+import { AdminDashboard } from './pages/admin/AdminDashboard';
+import { AdminUsers } from './pages/admin/AdminUsers';
+import { AdminResources } from './pages/admin/AdminResources';
+import { AdminReports } from './pages/admin/AdminReports';
+import { AdminAudit } from './pages/admin/AdminAudit';
 import type { AuthLink } from './services/auth-forms';
 
 export function App({ authLink }: { authLink: AuthLink }) {
@@ -45,7 +50,11 @@ export function App({ authLink }: { authLink: AuthLink }) {
         <Route path="*" element={<Section section="missing" />} />
       </Route>
       <Route path="admin" element={<ProtectedRoute roles={['administrador']} />}>
-        <Route index element={<Section section="admin" />} />
+        <Route index element={<AdminDashboard />} />
+        <Route path="users" element={<AdminUsers />} />
+        <Route path="resources" element={<AdminResources />} />
+        <Route path="reports" element={<AdminReports />} />
+        <Route path="audit" element={<AdminAudit />} />
         <Route path="*" element={<Section section="missing" />} />
       </Route>
       <Route path="login" element={<GuestRoute><Login feedback={authLink.feedback} /></GuestRoute>} />
