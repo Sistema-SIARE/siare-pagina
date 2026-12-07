@@ -1,20 +1,23 @@
-# Backend SIARE — pasos 1 a 7
+# Backend SIARE
 
-Implementados los primeros siete pasos de `plan-backend.md`: tipos de dominio, store
+Implementados los ocho pasos de `plan-backend.md`: tipos de dominio, store
 JSON, repositorios, seed, API HTTP, autenticación, permisos por rol, perfil institucional
 y gestión administrativa de usuarios, recursos, categorías e imágenes, disponibilidad
-y reservas de espacios, préstamos de equipos, inventario, devoluciones, reportes y auditoría.
-El proyecto recibido es una demo HTML/JavaScript/Python; no contiene el backend
-Express ni la base React que los planes dan por existentes.
+y reservas de espacios, préstamos de equipos, inventario, devoluciones, reportes,
+auditoría y ejecución con Docker. No utiliza SQL ni un servicio de base de datos.
+Supabase se utiliza para Auth e imágenes. La demo HTML/Python de la raíz sigue
+independiente; la interfaz React y su conexión con esta API están pendientes.
 
 ## Uso
 
-Requiere Node.js 22.9 o posterior y npm. Desde esta carpeta:
+Requiere Node.js 22.9 o posterior y npm, o Docker Desktop con contenedores Linux.
+Para Node, desde `backend/`, copiar `.env.example` a `.env` **solo si no existe** y
+completar las tres claves `SUPABASE_*` antes de iniciar la API. Después:
 
 ```powershell
 npm ci
-npm test
 npm run seed
+npm start
 ```
 
 `npm run seed` compila TypeScript y crea las siete colecciones en `data/`.
@@ -26,6 +29,10 @@ existencias, estados o nombres modificados. No genera reservas ni préstamos fal
 `backend/`, incluso si se ejecuta el código compilado desde otro directorio.
 Los JSON de ejecución, credenciales y archivos compilados quedan fuera de Git.
 No hay SQL ni librerías de base de datos.
+
+`npm run build` compila únicamente el código de ejecución. `npm test` compila además
+las pruebas y las ejecuta; no es necesario para arrancar una instalación ya compilada.
+El servidor local escucha por defecto en `HOST=127.0.0.1`, `PORT=4001`.
 
 ## Perfiles opcionales de ejemplo
 
@@ -53,7 +60,10 @@ Estas consultas usan Auth, no tablas de Supabase.
    `http://localhost:4173/login` y `http://localhost:4173/reset-password` (o el
    `FRONTEND_URL` elegido). La interfaz nueva se implementará después del backend.
 3. Ejecutar `npm run build` y `npm start`. API: `http://127.0.0.1:4001`.
-   `GET /health` comprueba que está encendida. Si falta configuración, no inicia.
+   `GET /health` comprueba HTTP y estado local de persistencia. Devuelve 503 si está
+   cerrando o necesita recuperación; no comprueba la conectividad con Supabase.
+   Si falta configuración o una URL es inválida, no inicia y muestra los campos a revisar,
+   sin imprimir valores de claves. Si el puerto está ocupado, también lo indica.
 
 El registro requiere **confirmar el correo**. Devuelve `201` con `user`, `session: null`,
 `requires_email_confirmation: true` y `confirmation_sent`. Después de confirmar, el
@@ -463,6 +473,140 @@ de liberar la cola si falla el guardado local. Si falla la auditoría de una ope
 realizada en Auth (por ejemplo cambio de contraseña o cierre de sesión), la API informa
 el error; esa operación externa puede haberse realizado. En login/renovación se revoca
 la sesión recién emitida si no se pudo registrar la auditoría.
+
+## Docker, configuración y operación — paso 8
+
+Desde la **raíz del repositorio**, copiar `backend/.env.example` a `backend/.env`
+solo la primera vez y completar Supabase. La construcción no necesita esas claves;
+el servidor sí las exige al arrancar. Con Docker Desktop en modo Linux:
+
+```powershell
+docker compose config --quiet
+docker compose build backend
+docker compose run --rm --no-deps backend node dist/src/seed.js
+docker compose up -d backend
+docker compose ps
+```
+
+Si ya hay una API utilizando esos datos, ejecutar `docker compose stop backend`
+**antes** del seed. El contenedor de ejecución no contiene TypeScript ni las fuentes:
+los comandos de mantenimiento se ejecutan con `node dist/src/...`, como en el ejemplo,
+en lugar de los scripts npm que compilan para desarrollo.
+
+La API queda en `http://127.0.0.1:4001`; comprobar
+`http://127.0.0.1:4001/health`. Las rutas se sirven directamente (`/auth`, `/resources`,
+etc.); el proxy `/api` se configurará al conectar el frontend. No se publica la API a
+internet ni se crea un enlace público con este Compose.
+
+Para usar otro puerto **de la computadora**, definir, por ejemplo,
+`$env:SIARE_PORT = '4401'` antes de `docker compose up -d backend`. El puerto interno
+del contenedor sigue siendo 4001. La publicación permanece limitada a 127.0.0.1.
+
+Operaciones habituales:
+
+```powershell
+docker compose logs --tail 100 backend
+docker compose stop backend
+docker compose up -d backend
+docker compose down
+```
+
+`down` retira el contenedor y su red, pero conserva `backend/data` en la computadora.
+No escalar este servicio a varias réplicas: los JSON requieren **un solo proceso escritor**.
+Tampoco ejecutar la API con Node y Docker simultáneamente sobre la misma carpeta.
+
+Para configurar el primer administrador desde Docker, crear antes su cuenta en Auth:
+
+```powershell
+docker compose stop backend
+docker compose run --rm --no-deps backend node dist/src/index.js --bootstrap-admin correo@institucion.edu
+docker compose up -d backend
+```
+
+### Imagen y datos persistentes
+
+El Dockerfile usa dos etapas con Node 22 Alpine. Instala según `package-lock.json`,
+compila solo `src`, retira dependencias de desarrollo y copia al runtime únicamente JS,
+dependencias de ejecución y `package.json`. No se ejecutan hooks de instalación de
+dependencias. `.dockerignore` permite únicamente los archivos necesarios para compilar:
+credenciales, JSON locales, pruebas, compilados previos y cachés no se envían al build.
+
+El runtime usa el usuario `node`, raíz de solo lectura, sin capacidades adicionales y
+un healthcheck HTTP. Compose inyecta las variables en ejecución y monta solamente
+`./backend/data` sobre `/app/data`. **No monta `uploads`**: las imágenes van a Storage y
+no se crea una carpeta local vacía sin uso. En Linux, la carpeta montada debe permitir
+escritura al usuario del contenedor (UID 1000).
+
+El cierre por SIGINT/SIGTERM deja de aceptar peticiones, cierra conexiones ociosas y
+espera la cola de escrituras. Tras 20 segundos se cierran las conexiones HTTP pendientes;
+Compose concede 30 segundos antes de forzar la salida. Si el proceso se interrumpe durante
+una transacción, se aplica la recuperación descrita más abajo. Un healthcheck fallido no
+repara el disco ni garantiza un reinicio automático: revisar la causa y reiniciar la API.
+
+Si se actualiza el código, reconstruir con `docker compose up -d --build backend`.
+El catálogo y las solicitudes permanecen en el bind mount, no dentro de la imagen.
+Cambiar `.env` requiere recrear el servicio con `docker compose up -d --force-recreate backend`;
+`docker compose restart` por sí solo conserva las variables previas del contenedor.
+
+Referencia: [Dockerfile](https://docs.docker.com/reference/dockerfile/) y
+[servicios de Compose](https://docs.docker.com/reference/compose-file/services/).
+
+### Variables
+
+| Variable | Uso y valor predeterminado |
+|---|---|
+| `NODE_ENV` | `development` local; Compose fija `production` |
+| `HOST` | `127.0.0.1` local; Compose fija `0.0.0.0` dentro del contenedor |
+| `PORT` | 4001; Compose fija el puerto interno 4001 |
+| `DATA_DIR` | `./data` relativo a `backend/`; Compose fija `/app/data` |
+| `SUPABASE_URL` | Obligatoria: URL HTTP(S) del proyecto |
+| `SUPABASE_ANON_KEY` | Obligatoria: clave pública usada por Auth desde el backend |
+| `SUPABASE_SERVICE_ROLE_KEY` | Obligatoria: clave privada de administración y Storage; no va al frontend |
+| `STORAGE_BUCKET` | `recursos`; debe existir y ser público para las imágenes |
+| `TIME_ZONE` | `America/Mazatlan`; zona institucional IANA válida |
+| `RETURN_DAMAGED_TO_AVAILABLE` | `false`; política de cantidades dañadas descrita en paso 6 |
+| `FRONTEND_URL` | `http://localhost:4173`; destino de confirmación y recuperación |
+| `CORS_ORIGIN` | Orígenes separados por comas; incluye localhost:4173, 5152 y 8081, sin comodines |
+| `SEED_AGENT_EMAIL`, `SEED_ADMIN_EMAIL` | Opcionales; perfiles existentes en Auth con el rol esperado |
+| `SIARE_PORT` | Solo Compose: puerto publicado en la computadora, 4001 por defecto |
+
+No se utiliza `ADMIN_BOOTSTRAP_SECRET` porque el bootstrap es un comando local, no una
+ruta pública. Tampoco se utiliza `UPLOAD_DIR`, ya que no se almacenan imágenes en disco.
+Conservar `.env` fuera de Git; no copiar claves a código, al Dockerfile ni a argumentos de build.
+
+### Respaldo y recuperación
+
+Detener primero la API y respaldar **toda** `backend/data`, incluido cualquier diario
+pendiente. No hace falta respaldar `node_modules` o `dist`: se regeneran. Por ejemplo,
+desde la raíz en PowerShell, guardar un archivo fuera del repositorio:
+
+```powershell
+docker compose stop backend
+$siareBackup = Join-Path $env:USERPROFILE ('siare-datos-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.tar.gz')
+tar -czf $siareBackup -C backend data
+docker compose up -d backend
+```
+
+Para restaurar, mantener la API detenida, conservar antes una copia de los datos actuales
+y colocar la carpeta `data` completa del respaldo en `backend/data`. No eliminar el diario
+de transacciones para forzar un arranque. Al reiniciar se recupera antes de aceptar tráfico.
+Las cuentas de Auth y los archivos de Storage requieren su propio respaldo en Supabase;
+no están incluidos en los JSON locales.
+
+### Validación y límites pendientes
+
+Se construyó y probó la imagen real con Node **22.23.5**. Se verificaron usuario no root,
+raíz de solo lectura, exclusión de credenciales/fuentes/pruebas/TypeScript, healthcheck,
+seed idempotente y persistencia de una marca al **recrear** el contenedor sobre una carpeta
+aislada. El cierre del contenedor terminó con código 0. Se retiraron los contenedores y
+datos temporales; queda disponible la imagen local `siare-backend:local`.
+
+La suite automática consta de **111 pruebas** y se ejecutó con Node 24.13.1. Incluye
+arranque real del JS compilado, cierre que espera escrituras y rechazo de configuración
+incompleta sin imprimir claves. Las pruebas de Auth/Storage usan proveedores simulados;
+el contenedor de arranque usó claves ficticias sin llamar a Supabase. **Falta comprobar
+cuentas, correos y carga de imágenes contra un proyecto real configurado**, y falta
+implementar/conectar el frontend. Estos pasos no se sustituyen por un healthcheck correcto.
 
 ## Contrato de persistencia
 

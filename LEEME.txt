@@ -1,4 +1,4 @@
-SIARE - PAGINA WEB (DEMO)
+SIARE - DEMO Y BACKEND
 
 Para ver la pagina:
 
@@ -9,7 +9,7 @@ Para ver la pagina:
 Tambien puedes abrir una terminal en esta carpeta y ejecutar:
     python server.py
 
-No usa base de datos ni internet. Los datos de prueba se guardan
+Esta demo no usa base de datos ni internet. Los datos de prueba se guardan
 en el navegador (LocalStorage) y se pierden si borras los datos del sitio.
 
 Cuentas de prueba:
@@ -18,3 +18,14 @@ Cuentas de prueba:
     alumno@apartados.local   / Alumno123!
 
 Tambien puedes entrar como visitante.
+
+BACKEND NUEVO
+
+Los ocho pasos del backend estan implementados en la carpeta "backend".
+Lee "backend/README.md" para configurar Supabase Auth/Storage y ejecutarlo
+con Node.js o Docker. Los registros del sistema se guardan en JSON local,
+sin SQL. El backend si requiere internet para autenticar cuentas y subir imagenes.
+
+La API utiliza http://127.0.0.1:4001; /health comprueba su estado local.
+Las cuentas de ejemplo anteriores pertenecen solamente a la demo.
+La interfaz nueva y su conexion con esta API todavia estan pendientes.

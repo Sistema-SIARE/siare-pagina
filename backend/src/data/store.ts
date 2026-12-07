@@ -43,6 +43,9 @@ export class JsonStore {
 
   private constructor(public readonly directory: string) {}
 
+  isHealthy(): boolean { return !this.recoveryRequired; }
+  async drain(): Promise<void> { await this.queue; }
+
   static async open(directory = resolveDataDir()): Promise<JsonStore> {
     const store = new JsonStore(directory);
     await mkdir(directory, { recursive: true });

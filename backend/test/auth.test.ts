@@ -128,8 +128,9 @@ async function setup(t: TestContext) {
     async () => { throw new Error('Esta prueba no debe llamar a Storage.'); }));
   const availability = new AvailabilityService(base.store, resources, config.timeZone);
   const inventory = new InventoryService(base.store, service, resources);
-  const request = await listen(t, createApp(config, service, users, resources, new ReservationsService(base.store, service, availability),
-    new LoansService(base.store, service, inventory), new ReportsService(base.store, config.timeZone)));
+  const request = await listen(t, createApp(config, { auth: service, users, resources,
+    reservations: new ReservationsService(base.store, service, availability),
+    loans: new LoansService(base.store, service, inventory), reports: new ReportsService(base.store, config.timeZone) }, () => base.store.isHealthy()));
   return { ...base, provider, service, users, request };
 }
 

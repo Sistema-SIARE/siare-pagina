@@ -13,8 +13,13 @@ existentes se crearán cuando corresponda a su fase.
 4. Recursos, categorías e imágenes: completado, commit `30a762f`.
 5. Disponibilidad y reservas de espacios: completado, commit `3ff6e59`.
 6. Préstamos, inventario y devoluciones: completado, commit `ddb34b1`.
-7. Reportes y auditoría: implementado con autorización del usuario; pendiente de autorización para avanzar al paso 8.
-8. Docker, configuración y documentación final: pendiente.
+7. Reportes y auditoría: completado, commit `d23cb21`.
+8. Docker, configuración y documentación final: completado y validado; pendiente de autorización para iniciar frontend.
+
+Los ocho pasos del backend están implementados. La suite automática pasa con Auth
+simulado y la imagen Docker fue probada con Node 22, datos aislados y claves ficticias.
+Falta configurar y verificar un proyecto real de Supabase Auth/Storage. La demo actual
+todavía utiliza sus cuentas y datos del navegador.
 
 ## Frontend
 

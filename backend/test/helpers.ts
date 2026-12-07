@@ -59,7 +59,8 @@ export async function apiFixture(t: TestContext, options: { storage?: ImageStora
   const inventory = new InventoryService(base.store, auth, resources, availability.now);
   const loans = new LoansService(base.store, auth, inventory, options.returnDamagedToAvailable ?? config.returnDamagedToAvailable);
   const reports = new ReportsService(base.store, config.timeZone, availability.now);
-  const app = createApp(config, auth, new UsersService(base.store, provider), resources, reservations, loans, reports);
+  const services = { auth, users: new UsersService(base.store, provider), resources, reservations, loans, reports };
+  const app = createApp(config, services, () => base.store.isHealthy());
   const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
     const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
   });
@@ -76,6 +77,6 @@ export async function apiFixture(t: TestContext, options: { storage?: ImageStora
     }) });
     return { status: response.status, headers: response.headers, body: await response.json() as Record<string, any> };
   };
-  return { ...base, identities, config, auth, resources, availability, reservations, inventory, loans, reports, request,
+  return { ...base, identities, config, auth, resources, availability, reservations, inventory, loans, reports, services, request,
     actor: await auth.authenticate('administrador'), url };
 }

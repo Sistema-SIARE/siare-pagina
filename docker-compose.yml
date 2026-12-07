@@ -1,0 +1,26 @@
+name: siare
+services:
+  backend:
+    image: siare-backend:local
+    build:
+      context: ./backend
+    init: true
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4001"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:${SIARE_PORT:-4001}:4001"
+    volumes:
+      - ./backend/data:/app/data
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    stop_grace_period: 30s
