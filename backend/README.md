@@ -57,8 +57,8 @@ Estas consultas usan Auth, no tablas de Supabase.
    y `SUPABASE_SERVICE_ROLE_KEY` con las claves de tu proyecto. La service key queda
    exclusivamente en el servidor. No se crean tablas ni se ejecuta SQL.
 2. Configurar los correos de Supabase Auth y permitir en su lista de redirecciones
-   `http://localhost:4173/login` y `http://localhost:4173/reset-password` (o el
-   `FRONTEND_URL` elegido). La interfaz nueva se implementará después del backend.
+   `http://127.0.0.1:5152/login` y `http://127.0.0.1:5152/reset-password` (o el
+   `FRONTEND_URL` elegido para la interfaz React).
 3. Ejecutar `npm run build` y `npm start`. API: `http://127.0.0.1:4001`.
    `GET /health` comprueba HTTP y estado local de persistencia. Devuelve 503 si está
    cerrando o necesita recuperación; no comprueba la conectividad con Supabase.
@@ -565,8 +565,8 @@ Referencia: [Dockerfile](https://docs.docker.com/reference/dockerfile/) y
 | `STORAGE_BUCKET` | `recursos`; debe existir y ser público para las imágenes |
 | `TIME_ZONE` | `America/Mazatlan`; zona institucional IANA válida |
 | `RETURN_DAMAGED_TO_AVAILABLE` | `false`; política de cantidades dañadas descrita en paso 6 |
-| `FRONTEND_URL` | `http://localhost:4173`; destino de confirmación y recuperación |
-| `CORS_ORIGIN` | Orígenes separados por comas; incluye localhost:4173, 5152 y 8081, sin comodines |
+| `FRONTEND_URL` | `http://127.0.0.1:5152`; destino de confirmación y recuperación |
+| `CORS_ORIGIN` | Orígenes separados por comas; incluye 127.0.0.1:5152, localhost:5152, localhost:4173 y localhost:8081, sin comodines |
 | `SEED_AGENT_EMAIL`, `SEED_ADMIN_EMAIL` | Opcionales; perfiles existentes en Auth con el rol esperado |
 | `SIARE_PORT` | Solo Compose: puerto publicado en la computadora, 4001 por defecto |
 

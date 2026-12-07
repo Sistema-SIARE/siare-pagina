@@ -4,7 +4,7 @@ import { api } from '../services/api.js';
 
 const session = new AuthSession(api);
 if (import.meta.hot) import.meta.hot.dispose(() => { session.dispose(); });
-type AuthValue = AuthSnapshot & Pick<AuthSession, 'login' | 'logout' | 'revalidate'>;
+type AuthValue = AuthSnapshot & Pick<AuthSession, 'login' | 'logout' | 'revalidate' | 'clearSession'>;
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', verify);
     };
   }, []);
-  return <AuthContext.Provider value={{ ...snapshot, login: session.login, logout: session.logout, revalidate: session.revalidate }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ ...snapshot, login: session.login, logout: session.logout, revalidate: session.revalidate, clearSession: session.clearSession }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

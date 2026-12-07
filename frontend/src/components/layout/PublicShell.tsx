@@ -73,7 +73,10 @@ export function PublicShell() {
     : location.pathname === '/account/reservations' ? 'Mis solicitudes'
     : location.pathname.startsWith('/agente') ? 'Panel de área'
     : location.pathname.startsWith('/admin') ? 'Administración'
-    : location.pathname === '/login' ? 'Acceso institucional' : 'Página no encontrada';
+    : location.pathname === '/login' ? 'Acceso institucional'
+    : location.pathname === '/register' ? 'Crear cuenta'
+    : location.pathname === '/forgot-password' ? 'Recuperar acceso'
+    : location.pathname === '/reset-password' ? 'Nueva contraseña' : 'Página no encontrada';
 
   useEffect(() => {
     document.title = `SIARE | ${currentPage}`;

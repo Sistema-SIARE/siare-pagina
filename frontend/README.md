@@ -1,7 +1,7 @@
 # Frontend de SIARE
 
-Pasos 1 y 2 del plan: base React, tokens, Tailwind, layout institucional y sesión
-con rutas protegidas por rol.
+Pasos 1 a 3 del plan: base React, tokens, Tailwind, layout institucional, sesión
+con rutas protegidas por rol y formularios de acceso.
 Modo oscuro por defecto, azul de acción, superficies neutras y sin sombras ni
 degradados. Se conserva el nombre SIARE sin símbolo. El tema claro es opcional y
 la preferencia se guarda en este navegador.
@@ -45,14 +45,20 @@ compilación local en el puerto 5152. Detén `dev` antes de usar `preview`.
 - Cliente Axios con `baseURL = VITE_API_URL || '/api'`, timeout de 15 segundos,
   Bearer y tratamiento de errores del backend sin mostrar errores internos de Axios.
 - Restauración mediante `GET /auth/me`, renovación con `POST /auth/refresh`
-  y cierre con `POST /auth/logout`. El método de login usa `POST /auth/login`;
-  su formulario corresponde al paso 3.
+  y cierre con `POST /auth/logout`. El método de login usa `POST /auth/login`.
+- Formularios de ingreso, registro, recuperación y nueva contraseña con validación
+  local, errores del servidor, reenvío de confirmación y confirmación por correo.
+- Enlaces de Supabase procesados antes de montar el router y ante cambios del
+  fragmento; las credenciales se borran de la dirección y nunca se muestran en
+  pantalla. El destino posterior al ingreso solo acepta rutas internas permitidas
+  para el rol verificado.
 
-Las rutas de espacios, equipos, solicitudes, acceso y paneles muestran un aviso de
-próxima disponibilidad. Los formularios, catálogos, calendario y operaciones de los
-paneles se implementarán en sus fases. No se presentan existencias, reservas o
-usuarios ficticios como datos reales. El visitante sin tokens puede navegar por
-las rutas públicas aunque la API esté detenida.
+Las rutas de espacios, equipos, solicitudes y paneles muestran un aviso de próxima
+disponibilidad. El acceso, el registro y la recuperación ya están implementados;
+los catálogos, el calendario y las operaciones de los paneles se implementarán en
+sus fases. No se presentan existencias, reservas o usuarios ficticios como datos
+reales. El visitante sin tokens puede navegar por las rutas públicas aunque la API
+esté detenida.
 
 ## Reglas de sesión y permisos
 
@@ -72,7 +78,9 @@ guardados no habilitan una ruta privada sin consultar primero al servidor.
 | `/account/*` | Cualquier usuario autenticado |
 | `/agente/*` | Solo `agente` |
 | `/admin/*` | Solo `administrador` |
-| `/login` | Visitantes; con sesión redirige al inicio del rol |
+| `/login`, `/register` | Visitantes; con sesión redirigen al inicio del rol |
+| `/forgot-password` | Público; respuesta genérica sin enumerar correos |
+| `/reset-password` | Solo con enlace de recuperación válido; no inicia sesión |
 
 Sin sesión, `ProtectedRoute` redirige a `/login` conservando `state.from` con ruta,
 consulta y fragmento. Con un rol distinto al requerido, redirige a `/espacios`,
@@ -131,11 +139,12 @@ privadas de Supabase al frontend ni a variables `VITE_*`.
 
 ## Archivos generados y validación
 
-`npm test` compila y ejecuta 19 pruebas con el runner nativo de Node y un servidor
+`npm test` compila y ejecuta 28 pruebas con el runner nativo de Node y un servidor
 HTTP aislado; no requiere Supabase, SQL ni archivos de usuarios. Cubren contratos
 HTTP, tokens adulterados o incompletos, vencimiento, renovación automática y
 concurrente, 401/403, fallos temporales, reintento, falta de almacenamiento,
-StrictMode y respuestas tardías después de cambiar o cerrar sesión.
+StrictMode, respuestas tardías después de cambiar o cerrar sesión, validación de
+los formularios, destinos internos por rol y procesamiento de enlaces de correo.
 
 `node_modules/` contiene dependencias necesarias para ejecutar y compilar; se
 reconstruye con `npm ci`. `dist/` es el resultado de `npm run build`. Ambas carpetas
@@ -148,9 +157,10 @@ contraste de textos principales y botones, y ausencia de desbordamiento horizont
 a 320, 390, 768, 1024 y 1440 px. Se revisaron capturas de escritorio y móvil; las
 capturas y el script de comprobación no forman parte del proyecto.
 
-El paso 2 se verificó también en Chrome con respuestas simuladas de la API:
-redirección por los tres roles, destino original al entrar sin sesión, guardas
-durante carga y error, reintento, navegación por rol, recarga, renovación y cierre.
-Las comprobaciones pasan; la conexión real sigue pendiente de configurar
-Supabase Auth/Storage. Los formularios de login, registro y recuperación del paso 3
-todavía no están implementados.
+El paso 3 se verificó en Chrome con respuestas simuladas de la API: errores de
+ingreso sin perder los campos, destino protegido, registro y confirmación por
+correo, reenvío, correo duplicado, enlaces de confirmación y recuperación válidos,
+vencidos o rechazados, limpieza de tokens, botón para mostrar la contraseña y
+formularios móviles sin desbordamiento. Los 16 escenarios pasan; las capturas y el
+guion de comprobación no forman parte del proyecto. La conexión real sigue pendiente
+de configurar Supabase Auth/Storage y sus redirecciones.

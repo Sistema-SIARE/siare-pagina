@@ -154,12 +154,11 @@ export class AuthSession {
     return task;
   };
 
-  login = async (email: string, password: string): Promise<AuthUser> => {
+  login = async (email: string, password: string, signal?: AbortSignal): Promise<AuthUser> => {
     this.clear();
     const generation = this.generation;
-    this.publish({ status: 'loading', user: null, message: null });
     try {
-      const { data } = await this.client.post<unknown>('/auth/login', { email, password }, { authPolicy: 'none' });
+      const { data } = await this.client.post<unknown>('/auth/login', { email, password }, { authPolicy: 'none', signal });
       this.adopt(data, generation);
       return this.snapshot.user!;
     } catch (error) {
@@ -198,4 +197,6 @@ export class AuthSession {
       }
     }
   };
+
+  clearSession = (): void => { this.clear(); };
 }

@@ -33,7 +33,12 @@ Se inició con autorización después de los ocho pasos del backend, conforme a
    verificación de identidad con la API, sesión por pestaña, renovación, cierre
    y rutas privadas por rol. 19 pruebas HTTP locales y comprobaciones en Chrome
    aprobadas con Auth simulado; compilación de producción aprobada.
-3. Login y registro con redirección por rol: pendiente de autorización.
+3. Ingreso, registro y recuperación de contraseña: completado. Formularios con
+   validación local y errores del servidor, confirmación por correo, reenvío,
+   recuperación y cambio de contraseña. Destino posterior al ingreso limitado al
+   rol verificado. 28 pruebas HTTP locales y 16 comprobaciones en Chrome con Auth
+   simulado aprobadas; los enlaces de correo se procesan al abrir o cambiar el
+   fragmento y no dejan tokens en la dirección ni en pantalla.
 4. Catálogo de espacios, calendario y reserva: pendiente.
 5. Catálogo de equipos y solicitud de préstamo: pendiente.
 6. Panel del agente: pendiente.
@@ -45,4 +50,5 @@ azul fuerte, sin sombras ni degradados y nombre SIARE sin símbolo. La base nuev
 usa Vite 6.4 y React Router 7 por soporte y correcciones de seguridad; los detalles
 están en `frontend/README.md`. El cliente de sesión ya utiliza los contratos de la
 API, pero faltan credenciales reales para verificar Supabase. Los formularios de
-acceso, los catálogos y los paneles todavía muestran avisos de próxima disponibilidad.
+acceso ya están disponibles; los catálogos y los paneles todavía muestran avisos
+de próxima disponibilidad.

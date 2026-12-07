@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_HOME, type Role } from '../types/index';
+import { loginDestination } from '../services/auth-forms';
 
 function SessionStatus() {
   const { status, message, revalidate, logout } = useAuth();
@@ -28,7 +29,8 @@ export function ProtectedRoute({ roles, children }: ProtectedRouteProps) {
 
 export function GuestRoute({ children }: { children: ReactNode }) {
   const { status, user } = useAuth();
+  const location = useLocation();
   if (status === 'loading' || status === 'error') return <SessionStatus />;
-  if (user) return <Navigate to={ROLE_HOME[user.role]} replace />;
+  if (user) return <Navigate to={loginDestination(user, location.state)} replace />;
   return children;
 }

@@ -39,6 +39,32 @@
   .session-email { @apply truncate font-medium text-ink; }
   .session-actions { @apply flex flex-wrap justify-center gap-3; }
   .session-notice { @apply mb-6 rounded-control border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-ink; }
+  .auth-card { @apply mx-auto my-4 w-full max-w-lg rounded-panel border border-line bg-surface p-6 sm:p-8; }
+  .auth-card-wide { @apply max-w-2xl; }
+  .auth-heading { @apply mb-7; }
+  .auth-heading h1 { @apply text-3xl; }
+  .auth-heading > p:last-child { @apply mt-3 text-base leading-relaxed text-ink-muted; }
+  .form-field { @apply mb-5 min-w-0; }
+  .form-field > label { @apply mb-2 block text-sm font-medium; }
+  .form-field input, .form-field select { @apply min-h-12 w-full min-w-0 rounded-control border border-line bg-canvas px-3 py-2.5 text-base text-ink; }
+  .form-field input::placeholder { @apply text-ink-muted; }
+  .form-field [aria-invalid="true"] { @apply border-danger; }
+  .form-field select { appearance: none; padding-right: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m6 8 4 4 4-4' stroke='%2394a3b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-position: right 0.75rem center; background-repeat: no-repeat; background-size: 1.25rem; }
+  .form-grid { @apply grid gap-x-5 sm:grid-cols-2; }
+  .field-hint { @apply mt-2 text-sm text-ink-muted; }
+  .field-error { @apply mt-2 text-sm text-danger; }
+  .password-control { @apply relative; }
+  .password-control input { @apply pr-12; }
+  .password-control .icon-button { @apply absolute right-0.5 top-0.5; }
+  .form-links { @apply mb-5 text-right text-sm; }
+  .auth-card a:not(.button) { @apply font-medium text-primary-ink underline-offset-4 hover:underline; }
+  .auth-submit { @apply mt-3 w-full; }
+  .button:disabled { @apply cursor-not-allowed opacity-60; }
+  .form-message { @apply mb-5 rounded-control border border-line bg-canvas p-3 text-sm leading-relaxed; overflow-wrap: anywhere; }
+  .form-message-error { @apply border-danger text-danger; }
+  .auth-footer { @apply mt-7 border-t border-line pt-5 text-center text-sm leading-relaxed text-ink-muted; }
+  .confirmation-email { @apply mb-5 font-medium; overflow-wrap: anywhere; }
+  .confirmation-action { @apply mt-5 border-t border-line pt-5; }
   .workspace { @apply flex min-h-dvh min-w-0 flex-col lg:ml-64; }
   .topbar { @apply flex min-h-20 items-center justify-between gap-4 border-b border-line bg-surface px-4 sm:px-8 lg:px-10; }
   .breadcrumb-group, .topbar-actions { @apply flex min-w-0 items-center gap-2 sm:gap-4; }

@@ -4,6 +4,7 @@ import { test, type TestContext } from 'node:test';
 import { AuthSession, SESSION_KEY } from '../src/services/auth.js';
 import { ApiError, createApiClient } from '../src/services/api.js';
 import { ROLE_HOME, type AuthUser, type Role } from '../src/types/index.js';
+import { consumeAuthLink, createAuthActions, loginDestination, registrationPayload, validateAuthForm } from '../src/services/auth-forms.js';
 
 const now = 1800000000000;
 const tokens = { access_token: 'access-original', refresh_token: 'refresh-original', expires_at: now / 1000 + 3600 };
@@ -264,4 +265,97 @@ test('rechaza una respuesta de login incompleta sin guardar una sesión parcial'
   await assert.rejects(session.login(user.email, 'test-password'), (error: unknown) => error instanceof ApiError && error.status === 502);
   assert.equal(session.getSnapshot().status, 'anonymous');
   assert.equal(values.has(SESSION_KEY), false);
+});
+
+const registration = { email: ' PERSONA@example.test ', password: ' password con espacios ', confirm_password: ' password con espacios ',
+  nombre: ' Ana ', apellidos: ' Lopez ', matricula: ' 12345 ', tipo_usuario: 'docente', departamento: ' Sistemas ', telefono: ' 123 ' };
+
+test('registro valida datos institucionales y envía solo campos permitidos sin recortar la contraseña', () => {
+  assert.deepEqual(validateAuthForm('register', registration), {});
+  const payload = registrationPayload({ ...registration, role: 'administrador', confirm_password: 'ignored' });
+  assert.deepEqual(payload, { email: 'persona@example.test', password: ' password con espacios ', nombre: 'Ana', apellidos: 'Lopez', matricula: '12345', tipo_usuario: 'docente', departamento: 'Sistemas', telefono: '123' });
+  assert.equal('role' in payload, false);
+  assert.equal('confirm_password' in payload, false);
+  const invalid = validateAuthForm('register', { ...registration, nombre: ' ', tipo_usuario: 'administrador', confirm_password: 'different' });
+  assert.ok(invalid.nombre && invalid.tipo_usuario && invalid.confirm_password);
+});
+
+test('validación diferencia contraseña de ingreso de una contraseña nueva y valida correo y longitud', () => {
+  assert.deepEqual(validateAuthForm('login', { email: 'persona@example.test', password: 'a' }), {});
+  assert.ok(validateAuthForm('reset', { password: 'short', confirm_password: 'short' }).password);
+  assert.ok(validateAuthForm('reset', { password: 'a'.repeat(129), confirm_password: 'a'.repeat(129) }).password);
+  assert.ok(validateAuthForm('forgot', { email: 'not-an-email' }).email);
+  assert.deepEqual(validateAuthForm('reset', { password: 'a'.repeat(128), confirm_password: 'a'.repeat(128) }), {});
+});
+
+test('destino tras login conserva ruta interna y consulta pero rechaza destinos externos o de otro rol', () => {
+  assert.equal(loginDestination(user, { from: { pathname: '/account/reservations', search: '?estado=pendiente', hash: '#detalle' } }), '/account/reservations?estado=pendiente#detalle');
+  for (const pathname of ['https://example.test', '//example.test', '/\\example.test', '/admin', '/agente', '/account/../admin', '/account/%2e%2e/admin', '/login', '/reset-password', '/account\t/test']) {
+    assert.equal(loginDestination(user, { from: { pathname } }), '/espacios', pathname);
+  }
+  assert.equal(loginDestination({ ...user, role: 'agente' }, { from: { pathname: '/admin' } }), '/agente');
+  assert.equal(loginDestination({ ...user, role: 'administrador' }, { from: { pathname: '/agente' } }), '/admin');
+});
+
+test('enlace de recuperación extrae tokens solo del fragmento y elimina secretos de la dirección', () => {
+  const link = consumeAuthLink('http://localhost/reset-password?origen=correo#access_token=access-test&refresh_token=refresh-test&type=recovery&expires_in=3600');
+  assert.deepEqual(link.recovery, { access_token: 'access-test', refresh_token: 'refresh-test' });
+  assert.equal(link.cleanUrl, '/reset-password?origen=correo');
+  assert.equal(link.feedback, null);
+  const query = consumeAuthLink('http://localhost/reset-password?access_token=secret&refresh_token=secret&type=recovery');
+  assert.equal(query.recovery, null);
+  assert.equal(query.cleanUrl, '/reset-password');
+});
+
+test('confirmación no crea sesión y enlaces vencidos, incompletos o PKCE muestran un estado controlado', () => {
+  const confirmed = consumeAuthLink('http://localhost/login#access_token=access-test&refresh_token=refresh-test&type=signup');
+  assert.equal(confirmed.feedback, 'confirmed'); assert.equal(confirmed.recovery, null); assert.equal(confirmed.cleanUrl, '/login');
+  assert.equal(consumeAuthLink('http://localhost/reset-password#error=access_denied&error_code=otp_expired&error_description=private-detail').feedback, 'expired');
+  for (const url of ['http://localhost/reset-password?code=secret-code', 'http://localhost/reset-password#type=recovery&access_token=only-one']) {
+    const link = consumeAuthLink(url); assert.equal(link.feedback, 'invalid'); assert.equal(link.recovery, null); assert.equal(link.cleanUrl, '/reset-password');
+  }
+  assert.equal(consumeAuthLink('http://localhost/espacios#calendario').cleanUrl, null);
+});
+
+test('registro, reenvío y recuperación usan contratos HTTP públicos sin enviar Bearer ni campos adicionales', async (t) => {
+  const { session, client, requests } = await setup(t, req => {
+    if (req.path === '/auth/me') return { body: { user } };
+    return req.path === '/auth/register' ? { status: 201, body: { session: null, requires_email_confirmation: true, confirmation_sent: false } } : { body: { message: 'Listo' } };
+  }, tokens);
+  await session.start();
+  const actions = createAuthActions(client);
+  assert.deepEqual(await actions.register(registration), { confirmationSent: false });
+  await actions.forgot(' PERSONA@example.test ');
+  await actions.resend(' PERSONA@example.test ');
+  await actions.reset({ access_token: 'recovery-access', refresh_token: 'recovery-refresh' }, 'new-password');
+  const posts = requests.filter(req => req.method === 'POST');
+  assert.deepEqual(posts.map(req => req.path), ['/auth/register', '/auth/forgot-password', '/auth/resend-confirmation', '/auth/reset-password']);
+  assert.ok(posts.every(req => req.headers.authorization === undefined));
+  assert.deepEqual(posts[1]?.body, { email: 'persona@example.test' });
+  assert.deepEqual(posts[3]?.body, { access_token: 'recovery-access', refresh_token: 'recovery-refresh', password: 'new-password' });
+  assert.equal(session.getSnapshot().user?.role, 'usuario');
+});
+
+test('no anuncia registro correcto ante una respuesta incompleta o con sesión inesperada', async (t) => {
+  const { client } = await setup(t, () => ({ body: { session: { access_token: 'unexpected' }, requires_email_confirmation: true, confirmation_sent: true } }));
+  await assert.rejects(createAuthActions(client).register(registration), (error: unknown) => error instanceof ApiError && error.status === 502);
+});
+
+test('cancelar ingreso al salir del formulario impide que una respuesta tardía autentique', async (t) => {
+  const arrived = deferred<void>(); const late = deferred<Reply>();
+  const { session, values } = await setup(t, () => { arrived.resolve(); return late.promise; });
+  const controller = new AbortController();
+  const login = assert.rejects(session.login(user.email, 'password-test', controller.signal));
+  await arrived.promise;
+  assert.equal(session.getSnapshot().status, 'anonymous');
+  controller.abort(); await login;
+  late.resolve({ body: response('administrador') });
+  assert.equal(session.getSnapshot().status, 'anonymous'); assert.equal(values.has(SESSION_KEY), false);
+});
+
+test('limpieza local posterior a cambiar contraseña no revoca otra cuenta en el servidor', async (t) => {
+  const { session, values, requests } = await setup(t, () => ({ body: { user } }), tokens);
+  await session.start(); session.clearSession();
+  assert.equal(session.getSnapshot().status, 'anonymous'); assert.equal(values.has(SESSION_KEY), false);
+  assert.equal(requests.filter(req => req.path === '/auth/logout').length, 0);
 });
