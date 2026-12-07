@@ -1,0 +1,51 @@
+:root {
+  --color-primary: 29 78 216;
+  --color-primary-dark: 30 64 175;
+  --color-primary-darker: 23 37 84;
+  --color-primary-soft: 219 234 254;
+  --color-primary-mid: 191 219 254;
+  --color-primary-ink: 29 78 216;
+  --color-on-primary: 255 255 255;
+  --color-accent: 3 105 161;
+  --color-accent-soft: 224 242 254;
+  --color-canvas: 248 250 252;
+  --color-surface: 255 255 255;
+  --color-raised: 241 245 249;
+  --color-ink: 15 23 42;
+  --color-ink-muted: 71 85 105;
+  --color-line: 203 213 225;
+  --color-success: 21 128 61;
+  --color-warning: 146 64 14;
+  --color-danger: 185 28 28;
+  --color-info: 3 105 161;
+  --color-focus: 29 78 216;
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-panel: 0.75rem;
+  --radius-pill: 999px;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: 37 99 235;
+  --color-primary-dark: 29 78 216;
+  --color-primary-darker: 23 37 84;
+  --color-primary-soft: 29 43 65;
+  --color-primary-mid: 48 74 115;
+  --color-primary-ink: 147 183 255;
+  --color-accent: 125 211 252;
+  --color-accent-soft: 24 45 59;
+  --color-canvas: 23 25 28;
+  --color-surface: 30 32 36;
+  --color-raised: 39 42 47;
+  --color-ink: 238 240 244;
+  --color-ink-muted: 173 180 190;
+  --color-line: 64 69 77;
+  --color-success: 134 221 163;
+  --color-warning: 248 202 104;
+  --color-danger: 255 157 157;
+  --color-info: 125 211 252;
+  --color-focus: 147 183 255;
+}

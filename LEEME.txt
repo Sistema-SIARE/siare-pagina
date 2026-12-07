@@ -28,4 +28,21 @@ sin SQL. El backend si requiere internet para autenticar cuentas y subir imagene
 
 La API utiliza http://127.0.0.1:4001; /health comprueba su estado local.
 Las cuentas de ejemplo anteriores pertenecen solamente a la demo.
-La interfaz nueva y su conexion con esta API todavia estan pendientes.
+La conexion de la interfaz nueva con esta API todavia esta pendiente.
+
+FRONTEND NUEVO (PASO 1)
+
+La carpeta "frontend" contiene la base React con navegacion, modo oscuro y
+estilos institucionales. Requiere Node.js 22.9 o posterior.
+
+Desde una terminal en esta carpeta:
+    cd frontend
+    npm ci
+    npm run dev
+
+Abre http://127.0.0.1:5152. Para detenerlo, pulsa Ctrl+C.
+Las siguientes veces basta ejecutar npm run dev desde "frontend".
+Lee "frontend/README.md" para los detalles.
+
+El login, los permisos y los catalogos de esta interfaz se habilitaran en
+sus siguientes pasos. Las cuentas de prueba de arriba solo sirven en la demo.

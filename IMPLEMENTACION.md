@@ -14,7 +14,7 @@ existentes se crearán cuando corresponda a su fase.
 5. Disponibilidad y reservas de espacios: completado, commit `3ff6e59`.
 6. Préstamos, inventario y devoluciones: completado, commit `ddb34b1`.
 7. Reportes y auditoría: completado, commit `d23cb21`.
-8. Docker, configuración y documentación final: completado y validado; pendiente de autorización para iniciar frontend.
+8. Docker, configuración y documentación final: completado, commit `3e57a09`.
 
 Los ocho pasos del backend están implementados. La suite automática pasa con Auth
 simulado y la imagen Docker fue probada con Node 22, datos aislados y claves ficticias.
@@ -23,5 +23,22 @@ todavía utiliza sus cuentas y datos del navegador.
 
 ## Frontend
 
-Comenzará después de completar y autorizar las fases de backend, conforme a
+Se inició con autorización después de los ocho pasos del backend, conforme a
 `plan-frontend.md`. La demo actual continúa funcionando por separado.
+
+1. Tokens azules, Tailwind y layout institucional: completado. Base React creada
+   en `frontend/`, tema oscuro por defecto, navegación y menú móvil. Compilación
+   y verificaciones en Chrome aprobadas; instalación sin alertas de `npm audit`.
+2. Tipos, AuthContext y ProtectedRoute por roles: pendiente de autorización.
+3. Login y registro con redirección por rol: pendiente.
+4. Catálogo de espacios, calendario y reserva: pendiente.
+5. Catálogo de equipos y solicitud de préstamo: pendiente.
+6. Panel del agente: pendiente.
+7. Panel administrador: pendiente.
+8. Responsive, accesibilidad y pulido final: pendiente.
+
+Se mantienen las preferencias del usuario sobre el documento: modo oscuro,
+azul fuerte, sin sombras ni degradados y nombre SIARE sin símbolo. La base nueva
+usa Vite 6.4 y React Router 7 por soporte y correcciones de seguridad; los detalles
+están en `frontend/README.md`. El acceso y los catálogos todavía muestran avisos
+de próxima disponibilidad; aún no hay conexión de la interfaz nueva con la API.

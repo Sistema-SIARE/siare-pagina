@@ -9,3 +9,7 @@ backend/data/.*.tmp
 backend/.env
 backend/.env.*
 !backend/.env.example
+frontend/dist/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example

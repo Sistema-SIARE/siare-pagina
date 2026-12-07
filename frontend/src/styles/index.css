@@ -1,0 +1,94 @@
+@import './tokens.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { @apply bg-canvas text-ink; font-size: 16px; scrollbar-gutter: stable; }
+  body { @apply m-0 min-w-[320px] font-sans antialiased; }
+  button, input, select, textarea { font: inherit; }
+  button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid rgb(var(--color-focus)); outline-offset: 4px; }
+  ::selection { background: rgb(var(--color-primary-mid)); color: rgb(var(--color-ink)); }
+  h1, h2, h3 { @apply font-semibold; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  svg { flex-shrink: 0; }
+}
+
+@layer components {
+  .skip-link { @apply fixed left-4 top-4 z-50 -translate-y-24 rounded-control bg-primary px-4 py-3 font-semibold; color: rgb(var(--color-on-primary)); }
+  .skip-link:focus { transform: translateY(0); }
+  .sidebar { @apply fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-line bg-surface px-5 pb-5 pt-8 lg:flex; }
+  .brand { @apply inline-flex w-fit flex-col px-3 text-2xl font-bold tracking-tight; }
+  .brand span { @apply mt-1 text-sm font-normal tracking-normal text-ink-muted; }
+  .campus-label { @apply my-8 flex items-center gap-3 rounded-control border border-line px-3 py-3 text-sm; }
+  .campus-label > svg { @apply text-primary-ink; }
+  .campus-label small { @apply mt-1 block text-xs text-ink-muted; }
+  .nav-label { @apply mb-3 px-3 text-xs font-semibold uppercase tracking-widest text-ink-muted; }
+  .account-nav { @apply mt-8; }
+  .nav-link { @apply mb-1 flex min-h-12 items-center gap-3 rounded-control border border-transparent px-3 py-3 text-sm font-medium text-ink-muted; }
+  .nav-link:hover { @apply bg-raised text-ink; }
+  .nav-link.active { @apply border-primary-mid bg-primary-soft text-primary-ink; }
+  .sidebar-footer { @apply mt-auto pt-8; }
+  .sidebar-help { @apply mb-5 flex items-start gap-3 border-t border-line px-2 pt-5 text-sm text-ink-muted; }
+  .sidebar-help p { @apply font-medium text-ink; }
+  .sidebar-help span { @apply mt-2 block font-normal leading-relaxed text-ink-muted; }
+  .sidebar-login { @apply w-full; }
+  .workspace { @apply flex min-h-dvh min-w-0 flex-col lg:ml-64; }
+  .topbar { @apply flex min-h-20 items-center justify-between gap-4 border-b border-line bg-surface px-4 sm:px-8 lg:px-10; }
+  .breadcrumb-group, .topbar-actions { @apply flex min-w-0 items-center gap-2 sm:gap-4; }
+  .breadcrumb { @apply flex min-w-0 items-center gap-3 text-sm; }
+  .breadcrumb > span { @apply hidden text-ink-muted sm:inline; }
+  .breadcrumb strong { @apply truncate font-medium; }
+  .visitor-label { @apply hidden text-sm text-ink-muted sm:inline; }
+  .icon-button { @apply inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-transparent text-ink-muted hover:border-line hover:bg-raised hover:text-ink; }
+  .open-menu { @apply lg:hidden; }
+  .button { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 py-2.5 text-sm font-semibold; }
+  .button-primary { @apply border-primary bg-primary hover:border-primary-dark hover:bg-primary-dark; color: rgb(var(--color-on-primary)); }
+  .button-secondary { @apply border-line bg-surface text-ink hover:bg-raised; }
+  .topbar-login { @apply hidden sm:inline-flex; }
+  .main-content { @apply mx-auto w-full max-w-7xl flex-1 px-4 pb-10 pt-8 sm:px-8 sm:pt-10 lg:px-10; }
+  .main-content:focus { outline: none; }
+  .page-heading { @apply mb-10 flex flex-wrap items-start justify-between gap-5; }
+  .eyebrow { @apply mb-3 text-xs font-semibold uppercase tracking-widest text-ink-muted; }
+  h1 { @apply text-3xl leading-tight tracking-tight sm:text-4xl; }
+  .page-description { @apply mt-3 max-w-2xl text-base leading-relaxed text-ink-muted; }
+  .today { @apply flex items-center gap-2 pt-1 text-sm text-ink-muted; }
+  .section-heading { @apply mb-5 flex flex-wrap items-center justify-between gap-2; }
+  .section-heading h2 { @apply text-lg tracking-tight; }
+  .section-heading > span { @apply text-sm text-ink-muted; }
+  .resource-options { @apply grid gap-5 xl:grid-cols-2; }
+  .resource-option { @apply overflow-hidden rounded-card border border-line bg-surface; }
+  .resource-illustration { @apply flex min-h-40 items-center justify-between gap-5 border-b border-line bg-primary-soft px-7 py-6 text-primary-ink; }
+  .resource-illustration > span { @apply max-w-36 text-right text-xs font-semibold leading-relaxed tracking-widest; }
+  .resource-option-content { @apply p-6 sm:p-7; }
+  .resource-option-content .eyebrow { @apply mb-2; }
+  .resource-option h3 { @apply text-2xl tracking-tight; }
+  .resource-option-content > p:not(.eyebrow) { @apply mb-6 mt-3 max-w-lg text-base leading-relaxed text-ink-muted; }
+  .resource-option-content > .button { @apply w-full sm:w-auto; }
+  .process-panel { @apply mt-8 rounded-panel border border-line bg-surface p-6 sm:p-7; }
+  .process-grid { @apply grid gap-7 xl:grid-cols-3; }
+  .process-item { @apply flex items-start gap-3; }
+  .process-item > svg { @apply mt-0.5 text-primary-ink; }
+  .process-item h3 { @apply text-base font-medium; }
+  .process-item p { @apply mt-2 text-sm leading-relaxed text-ink-muted; }
+  .notice { @apply mt-6 flex items-start gap-3 text-sm leading-relaxed text-ink-muted; }
+  .notice > svg { @apply mt-0.5; }
+  .notice strong { @apply font-medium text-ink; }
+  .workspace-footer { @apply mx-4 flex flex-wrap justify-between gap-2 border-t border-line py-5 text-xs leading-relaxed text-ink-muted sm:mx-8 lg:mx-10; }
+  .workspace-footer > span:first-child { @apply font-semibold tracking-wide; }
+  .empty-panel { @apply flex min-h-96 flex-col items-center justify-center rounded-panel border border-line bg-surface px-6 py-12 text-center; }
+  .empty-icon { @apply mb-6 rounded-card border border-primary-mid bg-primary-soft p-4 text-primary-ink; }
+  .empty-panel h2 { @apply max-w-xl text-xl; }
+  .empty-panel p { @apply mb-7 mt-3 max-w-lg text-base leading-relaxed text-ink-muted; }
+  .mobile-navigation { @apply m-0 h-dvh max-h-none w-80 max-w-[calc(100%-2rem)] border-0 border-r border-line bg-surface p-0 text-ink; }
+  .mobile-navigation::backdrop { background: rgb(0 0 0 / 0.65); }
+  .mobile-navigation-content { @apply relative flex min-h-full flex-col px-5 pb-5 pt-8; }
+  .close-menu { @apply absolute right-3 top-3; }
+  body:has(.mobile-navigation[open]) { overflow: hidden; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button, .nav-link, .icon-button { transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease; }
+}
