@@ -378,6 +378,29 @@
   .confirm-body strong { @apply font-medium text-ink; }
   .confirm-body p + p { @apply mt-2; }
   .confirm-actions { @apply flex flex-wrap justify-end gap-3; }
+
+  .equipment-card-footer { @apply mt-auto border-t border-line px-4 py-3; }
+  .equipment-card-footer .button { @apply w-full; }
+  .equipment-cart-panel { @apply mb-6; }
+  .equipment-cart-actions { @apply mt-4 flex flex-wrap items-center gap-3; }
+  .loan-datetime-grid { @apply grid gap-4 sm:grid-cols-2; }
+  .loan-items-block { @apply rounded-control border border-line bg-raised p-3.5; }
+  .loan-items-heading { @apply mb-2 text-sm font-medium text-ink; }
+  .loan-items-list { @apply m-0 flex list-none flex-col gap-2.5 p-0; }
+  .loan-item-row { @apply flex flex-wrap items-center justify-between gap-3 border-t border-line pt-2.5 first:border-t-0 first:pt-0; }
+  .loan-item-row > div:first-child { @apply flex flex-col gap-0.5; }
+  .loan-item-row > div:first-child strong { @apply text-sm font-medium; }
+  .loan-item-row > div:first-child span { @apply text-xs text-ink-muted; }
+  .loan-item-controls { @apply flex items-center gap-2; }
+  .loan-item-controls input { @apply w-20; }
+  .loan-detail-items { @apply m-0 flex list-none flex-col gap-2 p-0; }
+  .loan-detail-items li { @apply flex items-center justify-between gap-3 rounded-control border border-line bg-raised px-3 py-2 text-sm; }
+  .loan-detail-items a { @apply text-primary-ink hover:underline; }
+  .status-autorizado { @apply border-success/40 bg-success/10 text-success; }
+  .status-entregado { @apply border-primary/40 bg-primary-soft text-primary-ink; }
+  .status-devuelto { @apply border-line bg-raised text-ink-muted; }
+  .status-rechazado { @apply border-danger/40 bg-danger/10 text-danger; }
+  .status-cancelado { @apply border-line bg-canvas text-ink-muted; }
 }
 
 @keyframes skeleton-pulse {

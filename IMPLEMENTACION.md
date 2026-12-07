@@ -46,7 +46,12 @@ Se inició con autorización después de los ocho pasos del backend, conforme a
    `Mis reservas`, detalle y cancelación. 43 pruebas locales, `tsc --noEmit`,
    `vite build` y `npm audit` (0 alertas) aprobados; verificación visual en Chrome
    pendiente (depuración remota de Chrome inactiva).
-5. Catálogo de equipos y solicitud de préstamo: pendiente.
+5. Catálogo de equipos y solicitud de préstamo: completado. Catálogo público de
+   equipos (`/equipos`) con filtros por categoría, búsqueda y disponibilidad; vista
+   de detalle (`/equipos/:id`) con existencias, proyección por intervalo y
+   solicitud individual o múltiple (`POST /loans`) en zona `America/Mazatlan`;
+   y seguimiento/cancelación en `Mis préstamos` (`/account/loans`). Pruebas
+   locales y compilación de producción aprobadas.
 6. Panel del agente: pendiente.
 7. Panel administrador: pendiente.
 8. Responsive, accesibilidad y pulido final: pendiente.
@@ -55,6 +60,6 @@ Se mantienen las preferencias del usuario sobre el documento: modo oscuro,
 azul fuerte, sin sombras ni degradados y nombre SIARE sin símbolo. La base nueva
 usa Vite 6.4 y React Router 7 por soporte y correcciones de seguridad; los detalles
 están en `frontend/README.md`. El cliente de sesión ya utiliza los contratos de la
-API, pero faltan credenciales reales para verificar Supabase. Los formularios de acceso, el catálogo de espacios, el calendario de reservas y el
-seguimiento en `Mis reservas` ya están disponibles; el catálogo de equipos y los
-paneles operativos todavía muestran avisos de próxima disponibilidad.
+API, pero faltan credenciales reales para verificar Supabase. Los formularios de acceso, los catálogos de espacios y equipos, las reservas, los
+préstamos y su seguimiento en `Mis reservas` y `Mis préstamos` ya están disponibles;
+los paneles operativos todavía muestran avisos de próxima disponibilidad.

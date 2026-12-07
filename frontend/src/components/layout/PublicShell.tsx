@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Building2, CalendarDays, CircleHelp, Home, LogIn, LogOut, Menu, Monitor, Moon, Settings2, ShieldCheck, Sun, X } from 'lucide-react';
+import { Building2, CalendarDays, CircleHelp, Home, LogIn, LogOut, Menu, Monitor, Moon, Package, Settings2, ShieldCheck, Sun, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -43,6 +43,9 @@ function Navigation({ close }: { close?: () => void }) {
       <NavLink to="/account/reservations" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
         <CalendarDays size={20} aria-hidden="true" />Mis reservas
       </NavLink>
+      <NavLink to="/account/loans" className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
+        <Package size={20} aria-hidden="true" />Mis préstamos
+      </NavLink>
       {area && <NavLink to={area.to} className={({ isActive }) => clsx('nav-link', isActive && 'active')} onClick={close}>
         <area.icon size={20} aria-hidden="true" />{area.label}
       </NavLink>}
@@ -71,8 +74,11 @@ export function PublicShell() {
     : location.pathname === '/espacios' ? 'Espacios'
     : location.pathname.startsWith('/espacios/') ? 'Detalle del espacio'
     : location.pathname === '/equipos' ? 'Equipos'
+    : location.pathname.startsWith('/equipos/') ? 'Detalle del equipo'
     : location.pathname === '/account/reservations' ? 'Mis reservas'
     : location.pathname.startsWith('/account/reservations/') ? 'Detalle de reserva'
+    : location.pathname === '/account/loans' ? 'Mis préstamos'
+    : location.pathname.startsWith('/account/loans/') ? 'Detalle de préstamo'
     : location.pathname.startsWith('/agente') ? 'Panel de área'
     : location.pathname.startsWith('/admin') ? 'Administración'
     : location.pathname === '/login' ? 'Acceso institucional'

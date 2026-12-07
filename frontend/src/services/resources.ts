@@ -1,7 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import type {
-  AvailabilitySlot, CalendarDay, Category, DayAvailability, Resource, ResourceCalendar, ResourceFilters,
-  ResourceType, SlotStatus,
+  AvailabilitySlot, CalendarDay, Category, DayAvailability, EquipmentAvailability, Resource, ResourceCalendar,
+  ResourceFilters, ResourceType, SlotStatus,
 } from '../types/index.js';
 import { ApiError, api, record } from './api.js';
 
@@ -139,4 +139,32 @@ export async function getAvailability(id: string, fecha: string, signal?: AbortS
 export async function getCalendar(id: string, desde: string, hasta: string, signal?: AbortSignal, client: AxiosInstance = api): Promise<ResourceCalendar> {
   const { data } = await client.get<unknown>(`/resources/${encodeURIComponent(id)}/calendar`, { params: { desde, hasta }, signal });
   return parseResourceCalendar(data);
+}
+
+export function parseEquipmentAvailability(value: unknown): EquipmentAvailability {
+  if (!record(value)) invalid();
+  const total = integer(value.cantidad_total, 1);
+  const available = integer(value.cantidad_disponible);
+  if (available > total) invalid();
+  if (value.estado !== 'disponible' && value.estado !== 'mantenimiento' && value.estado !== 'inactivo') invalid();
+  const result: EquipmentAvailability = {
+    id_recurso: text(value.id_recurso, 128),
+    cantidad_total: total,
+    cantidad_disponible: available,
+    prestamos_activos: integer(value.prestamos_activos),
+    cantidad_comprometida: integer(value.cantidad_comprometida),
+    estado: value.estado,
+  };
+  if (value.desde !== undefined) result.desde = timestamp(value.desde);
+  if (value.hasta !== undefined) result.hasta = timestamp(value.hasta);
+  if (value.cantidad_proyectada !== undefined) result.cantidad_proyectada = integer(value.cantidad_proyectada);
+  return result;
+}
+
+export async function getEquipmentAvailability(
+  id: string, range?: { desde: string; hasta: string }, signal?: AbortSignal, client: AxiosInstance = api,
+): Promise<EquipmentAvailability> {
+  const params = range ? { desde: range.desde, hasta: range.hasta } : undefined;
+  const { data } = await client.get<unknown>(`/resources/${encodeURIComponent(id)}/availability`, { params, signal });
+  return parseEquipmentAvailability(data);
 }

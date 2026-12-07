@@ -51,3 +51,20 @@ export const reservation = {
   solicitante: { nombre: 'Ana', apellidos: 'Pérez', tipo_usuario: 'docente' },
   recurso: { nombre: resource.nombre, ubicacion: resource.ubicacion },
 };
+export const equipment = {
+  id: 'eq-proyector-1', nombre: 'Proyector Epson X50',
+  descripcion: 'Proyector HDMI.', tipo: 'equipo', id_categoria: 'cat-proyector',
+  ubicacion: 'Bodega central', capacidad: 0, cantidad_total: 5, cantidad_disponible: 4,
+  imagen_url: null, estado: 'disponible', activo: true,
+  created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z',
+};
+export const loan = {
+  id: 'l1000000-0000-4000-8000-000000000001', id_usuario: 'user-profile', id_agente: null,
+  motivo: 'Presentación de tesis', fecha_salida: '2026-12-10T16:00:00.000Z',
+  fecha_devolucion_esperada: '2026-12-10T20:00:00.000Z', fecha_devolucion_real: null,
+  receptor_nombre: null, receptor_matricula: null, receptor_correo: null,
+  items: [{ id_recurso: equipment.id, cantidad: 2, nombre: equipment.nombre }],
+  estado: 'pendiente', condicion_devolucion: null, observaciones_devolucion: null,
+  motivo_rechazo: null, created_at: '2026-12-06T18:00:00.000Z', updated_at: '2026-12-06T18:00:00.000Z',
+  solicitante: { nombre: 'Ana', apellidos: 'Pérez', matricula: '202011', correo: 'ana@uadeo.mx', tipo_usuario: 'docente' },
+};

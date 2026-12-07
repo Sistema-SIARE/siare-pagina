@@ -30,7 +30,7 @@ export function Home() {
       <div className="process-grid">
         <div className="process-item"><ClipboardList size={22} aria-hidden="true" /><div><h3>Elige y solicita</h3><p>Encuentra un recurso y señala cuándo lo necesitas.</p></div></div>
         <div className="process-item"><ShieldCheck size={22} aria-hidden="true" /><div><h3>Tu área lo revisa</h3><p>El encargado valida la disponibilidad y los detalles.</p></div></div>
-        <div className="process-item"><CalendarCheck2 size={22} aria-hidden="true" /><div><h3>Consulta la respuesta</h3><p>Da seguimiento a cada apartado desde Mis reservas.</p></div></div>
+        <div className="process-item"><CalendarCheck2 size={22} aria-hidden="true" /><div><h3>Consulta la respuesta</h3><p>Da seguimiento a cada apartado o equipo desde Mis reservas y Mis préstamos.</p></div></div>
       </div>
     </section>
 

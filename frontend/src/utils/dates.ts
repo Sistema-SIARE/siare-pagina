@@ -123,3 +123,35 @@ export function calendarMonthBounds(month: Date): { from: string; to: string } {
 export function formatTimeRange(start: string, end: string): string {
   return `${start}–${end}`;
 }
+
+/** Convierte fecha (YYYY-MM-DD) y hora (HH:mm) de la zona institucional a ISO UTC. */
+export function institutionalInstantIso(date: string, time: string): string | null {
+  if (!isValidDateKey(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  const targetUtc = Date.UTC(year!, month! - 1, day!, hour!, minute!, 0, 0);
+  let guess = targetUtc + 7 * 3_600_000;
+  for (let i = 0; i < 3; i++) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: INSTITUTIONAL_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(guess));
+    const p = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((item) => item.type === type)!.value);
+    const localAsUtc = Date.UTC(p('year'), p('month') - 1, p('day'), p('hour'), p('minute'), 0, 0);
+    const diff = targetUtc - localAsUtc;
+    if (diff === 0) break;
+    guess += diff;
+  }
+  return new Date(guess).toISOString();
+}
+
+export function institutionalDateTimeParts(iso: string): { fecha: string; hora: string } | null {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: INSTITUTIONAL_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(ms));
+  const p = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)!.value;
+  return { fecha: `${p('year')}-${p('month')}-${p('day')}`, hora: `${p('hour')}:${p('minute')}` };
+}

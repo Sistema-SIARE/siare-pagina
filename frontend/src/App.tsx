@@ -11,6 +11,10 @@ import { Spaces } from './pages/spaces/Spaces';
 import { SpaceDetail } from './pages/spaces/SpaceDetail';
 import { MyReservations } from './pages/account/MyReservations';
 import { MyReservationDetail } from './pages/account/MyReservationDetail';
+import { Equipment } from './pages/equipment/Equipment';
+import { EquipmentDetail } from './pages/equipment/EquipmentDetail';
+import { MyLoans } from './pages/account/MyLoans';
+import { MyLoanDetail } from './pages/account/MyLoanDetail';
 import type { AuthLink } from './services/auth-forms';
 
 export function App({ authLink }: { authLink: AuthLink }) {
@@ -19,11 +23,14 @@ export function App({ authLink }: { authLink: AuthLink }) {
       <Route index element={<Home />} />
       <Route path="espacios" element={<Spaces />} />
       <Route path="espacios/:id" element={<SpaceDetail />} />
-      <Route path="equipos" element={<Section section="equipment" />} />
+      <Route path="equipos" element={<Equipment />} />
+      <Route path="equipos/:id" element={<EquipmentDetail />} />
       <Route path="account" element={<ProtectedRoute />}>
         <Route index element={<Navigate to="reservations" replace />} />
         <Route path="reservations" element={<MyReservations />} />
         <Route path="reservations/:id" element={<MyReservationDetail />} />
+        <Route path="loans" element={<MyLoans />} />
+        <Route path="loans/:id" element={<MyLoanDetail />} />
         <Route path="*" element={<Section section="missing" />} />
       </Route>
       <Route path="agente" element={<ProtectedRoute roles={['agente']} />}>

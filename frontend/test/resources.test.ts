@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApiError } from '../src/services/api.js';
-import { getAvailability, getCalendar, getCategories, getResource, getResources } from '../src/services/resources.js';
-import { category, resource, setupClient } from './helpers.js';
+import { getAvailability, getCalendar, getCategories, getEquipmentAvailability, getResource, getResources } from '../src/services/resources.js';
+import { category, equipment, resource, setupClient } from './helpers.js';
 
 test('el catálogo consulta filtros y valida recursos, disponibilidad y calendario', async (t) => {
   const availability = {
@@ -57,4 +57,26 @@ test('el identificador se codifica en la ruta del recurso', async (t) => {
   const { client, requests } = await setupClient(t, () => ({ body: { resource } }));
   await getResource('auditorio/principal', undefined, client);
   assert.equal(requests[0]?.path, '/resources/auditorio%2Fprincipal');
+});
+
+test('disponibilidad de equipo consulta resumen y proyección de intervalo', async (t) => {
+  const { client, requests } = await setupClient(t, (req) => {
+    const hasRange = req.searchParams.has('desde') && req.searchParams.has('hasta');
+    return {
+      body: {
+        id_recurso: equipment.id, cantidad_total: 5, cantidad_disponible: 4,
+        prestamos_activos: 1, cantidad_comprometida: 1, estado: 'disponible',
+        ...(hasRange ? { desde: req.searchParams.get('desde'), hasta: req.searchParams.get('hasta'), cantidad_proyectada: 2 } : {}),
+      },
+    };
+  });
+  const base = await getEquipmentAvailability(equipment.id, undefined, undefined, client);
+  assert.equal(base.cantidad_comprometida, 1);
+  assert.equal(base.cantidad_proyectada, undefined);
+
+  const ranged = await getEquipmentAvailability(equipment.id, {
+    desde: '2026-12-10T16:00:00.000Z', hasta: '2026-12-10T20:00:00.000Z',
+  }, undefined, client);
+  assert.equal(ranged.cantidad_proyectada, 2);
+  assert.equal(requests[1]?.searchParams.get('desde'), '2026-12-10T16:00:00.000Z');
 });

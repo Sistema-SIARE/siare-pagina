@@ -115,12 +115,53 @@ export interface ResourceFilters {
 }
 
 export type LoanStatus = 'pendiente' | 'autorizado' | 'entregado' | 'devuelto' | 'rechazado' | 'cancelado';
+export type ReturnCondition = 'buena' | 'regular' | 'danada';
+export interface LoanItem {
+  id_recurso: string;
+  cantidad: number;
+}
 export interface Loan {
   id: string; id_usuario: string; id_agente: string | null; motivo: string;
   fecha_salida: string; fecha_devolucion_esperada: string; fecha_devolucion_real: string | null;
   receptor_nombre: string | null; receptor_matricula: string | null; receptor_correo: string | null;
-  items: { id_recurso: string; cantidad: number }[]; estado: LoanStatus;
-  condicion_devolucion: 'buena' | 'regular' | 'danada' | null;
+  items: LoanItem[]; estado: LoanStatus;
+  condicion_devolucion: ReturnCondition | null;
   observaciones_devolucion: string | null; motivo_rechazo: string | null;
   created_at: string; updated_at: string;
+}
+
+export interface LoanItemView extends LoanItem {
+  nombre: string | null;
+}
+
+export interface LoanRequester {
+  nombre: string;
+  apellidos: string;
+  matricula: string;
+  correo: string;
+  tipo_usuario: TipoUsuario;
+}
+
+export interface LoanView extends Omit<Loan, 'items'> {
+  items: LoanItemView[];
+  solicitante: LoanRequester | null;
+}
+
+export interface CreateLoanInput {
+  fecha_salida: string;
+  fecha_devolucion_esperada: string;
+  motivo: string;
+  items: LoanItem[];
+}
+
+export interface EquipmentAvailability {
+  id_recurso: string;
+  cantidad_total: number;
+  cantidad_disponible: number;
+  prestamos_activos: number;
+  cantidad_comprometida: number;
+  estado: Resource['estado'];
+  desde?: string;
+  hasta?: string;
+  cantidad_proyectada?: number;
 }

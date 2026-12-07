@@ -1,8 +1,8 @@
 # Frontend de SIARE
 
-Pasos 1 a 4 del plan: base React, tokens, Tailwind, layout institucional, sesión
-con rutas protegidas por rol, formularios de acceso, catálogo de espacios,
-calendario de disponibilidad y solicitud/cancelación de reservas.
+Pasos 1 a 5 del plan: base React, tokens, Tailwind, layout institucional, sesión
+con rutas protegidas por rol, formularios de acceso, catálogos de espacios y
+equipos, calendario de disponibilidad y solicitud/cancelación de reservas y préstamos.
 Modo oscuro por defecto, azul de acción, superficies neutras y sin sombras ni
 degradados. Se conserva el nombre SIARE sin símbolo. El tema claro es opcional y
 la preferencia se guarda en este navegador.
@@ -63,14 +63,18 @@ compilación local en el puerto 5152. Detén `dev` antes de usar `preview`.
 - Seguimiento privado de apartados en `/account/reservations` y
   `/account/reservations/:id` con filtro por estado, línea de tiempo y diálogo de
   cancelación (`POST /reservations/:id/cancel`).
-- Limpieza de consultas privadas de reservas al cambiar o cerrar sesión.
+- Catálogo público de equipos (`/equipos`) con filtros por búsqueda, categoría
+  y disponibilidad, detalle (`/equipos/:id`) con existencias y disponibilidad
+  proyectada por intervalo, solicitud individual o múltiple (`POST /loans`) y
+  seguimiento/cancelación en `/account/loans` y `/account/loans/:id`.
+- Limpieza de consultas privadas y selección múltiple al cambiar o cerrar sesión.
 
-Las rutas de equipos (`/equipos`) y paneles (`/agente`, `/admin`) muestran un aviso
-de próxima disponibilidad. El acceso, el catálogo de espacios, las reservas y su
-seguimiento ya están implementados; los préstamos de equipos y las operaciones de
-los paneles se implementarán en sus fases. No se presentan existencias, reservas
-o usuarios ficticios como datos reales. El visitante sin tokens puede navegar por
-las rutas públicas aunque la API esté detenida.
+Los paneles (`/agente`, `/admin`) muestran un aviso de próxima disponibilidad.
+El acceso, los catálogos de espacios y equipos, las reservas y los préstamos ya
+están implementados; las operaciones de los paneles se implementarán en sus fases.
+No se presentan existencias, reservas o usuarios ficticios como datos reales. El
+visitante sin tokens puede navegar por las rutas públicas aunque la API esté
+detenida.
 
 ## Reglas de sesión y permisos
 
@@ -86,8 +90,8 @@ guardados no habilitan una ruta privada sin consultar primero al servidor.
 
 | Ruta | Acceso |
 | --- | --- |
-| `/`, `/espacios`, `/espacios/:id`, `/equipos` | Público |
-| `/account/*` (`/account/reservations`, `/account/reservations/:id`) | Cualquier usuario autenticado |
+| `/`, `/espacios`, `/espacios/:id`, `/equipos`, `/equipos/:id` | Público |
+| `/account/*` (`/account/reservations`, `/account/loans`) | Cualquier usuario autenticado |
 | `/agente/*` | Solo `agente` |
 | `/admin/*` | Solo `administrador` |
 | `/login`, `/register` | Visitantes; con sesión redirigen al inicio del rol |
@@ -154,7 +158,7 @@ privadas de Supabase al frontend ni a variables `VITE_*`.
 
 ## Archivos generados y validación
 
-`npm test` compila y ejecuta 43 pruebas con el runner nativo de Node y un servidor
+`npm test` compila y ejecuta 49 pruebas con el runner nativo de Node y un servidor
 HTTP aislado; no requiere Supabase, SQL ni archivos de usuarios. Cubren contratos
 HTTP, tokens adulterados o incompletos, vencimiento, renovación automática y
 concurrente, 401/403, fallos temporales, reintento, falta de almacenamiento,
