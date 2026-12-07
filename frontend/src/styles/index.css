@@ -542,6 +542,41 @@
 @media(max-width:1000px) { .profile-workspace { grid-template-columns:1fr; } .profile-identity-top { padding:24px; } .profile-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:600px) { .profile-workspace { gap:18px; } .profile-facts,.profile-fields { grid-template-columns:1fr; gap:24px; } .profile-section-heading,.profile-fields { padding:22px 18px; } .profile-editor-footer { padding:20px 18px; } .profile-editor-footer .button { width:100%; justify-content:center; } .profile-save-notice { margin-left:18px; margin-right:18px; } }
 
+.form-dialog-wide { width:min(820px,calc(100% - 48px)); padding:28px; }
+.form-dialog-wide .confirm-heading { padding-bottom:18px; border-bottom:1px solid rgb(var(--color-line)); }
+.form-dialog-wide .confirm-heading h2 { font-size:22px; }
+.form-dialog-wide .dialog-form { gap:24px; margin-top:24px; }
+.form-dialog-wide .dialog-form-body { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px 24px; }
+.form-dialog-wide .dialog-form-body > .form-field:nth-child(2),
+.form-dialog-wide .dialog-form-body > .loan-datetime-grid { grid-column:1/-1; }
+.form-dialog-wide .dialog-form-body > .form-field:first-child { grid-column:1/-1; }
+.form-dialog-wide .loan-datetime-grid { gap:24px; }
+.form-dialog-wide .dialog-form-body > .form-field { grid-column:1/-1; }
+.form-dialog-wide .confirm-actions { padding-top:20px; border-top:1px solid rgb(var(--color-line)); }
+@media(max-width:600px) {
+  .form-dialog-wide { width:calc(100% - 24px); padding:20px 16px; max-height:calc(100dvh - 24px); }
+  .form-dialog-wide .dialog-form-body,.form-dialog-wide .loan-datetime-grid { grid-template-columns:1fr; gap:18px; }
+  .form-dialog-wide .confirm-actions { position:sticky; bottom:-20px; background:rgb(var(--color-surface)); padding-bottom:16px; }
+  .form-dialog-wide .confirm-actions .button { flex:1; justify-content:center; }
+}
+
+.form-dialog-wide { width:min(860px,calc(100% - 48px)); }
+.form-dialog-wide .dialog-form-body { display:flex; flex-direction:column; gap:24px; }
+.resource-form-section { min-width:0; margin:0; padding:20px; border:1px solid rgb(var(--color-line)); border-radius:10px; }
+.resource-form-section legend { padding:0 8px; font-size:13px; font-weight:650; color:rgb(var(--color-primary-ink)); }
+.resource-section-fields { display:grid; grid-template-columns:1fr 1fr; gap:20px 24px; }
+.resource-section-fields > .form-field { min-width:0; }
+.resource-section-fields > .loan-datetime-grid { display:contents; }
+.resource-form-section:first-child .form-field:last-child { grid-column:1/-1; }
+.resource-form-section:first-child .form-field:first-child { grid-column:1/-1; }
+.resource-section-fields > .form-field:has(#ar-loc) { grid-column:1/-1; }
+.resource-section-fields input,.resource-section-fields select,.resource-section-fields textarea { width:100%; }
+@media(max-width:600px) {
+ .form-dialog-wide { width:calc(100% - 24px); }
+ .resource-form-section { padding:16px 12px; }
+ .resource-section-fields { grid-template-columns:1fr; gap:18px; }
+}
+
 @keyframes skeleton-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }

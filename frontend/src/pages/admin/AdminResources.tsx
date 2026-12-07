@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Building2, CheckCircle2, ImageUp, Plus, Tag } from 'lucide-react';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.js';
 import { EmptyState, ErrorState, LoadingBlock } from '../../components/ui/Feedback.js';
@@ -45,6 +45,12 @@ export function AdminResources() {
 
   const [imgTarget, setImgTarget] = useState<Resource | null>(null);
   const [imgFile, setImgFile] = useState<File | null>(null);
+  const [imgPreview, setImgPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!imgFile || !ALLOWED_IMAGE_TYPES.has(imgFile.type) || imgFile.size > MAX_IMAGE_BYTES) { setImgPreview(null); return; }
+    const url = URL.createObjectURL(imgFile); setImgPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imgFile]);
   const [imgError, setImgError] = useState<string | null>(null);
 
   const [catModal, setCatModal] = useState<{ mode: 'create' | 'edit'; target?: Category } | null>(null);
@@ -120,19 +126,21 @@ export function AdminResources() {
     }
   }
 
-  async function submitImage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!imgTarget || !imgFile) {
+  async function submitImage(event: FormEvent<HTMLFormElement> | null, selectedFile?: File) {
+    event?.preventDefault();
+    const imageFile = selectedFile ?? imgFile;
+    if (!imgTarget || !imageFile) {
       setImgError('Selecciona un archivo PNG, JPEG o WebP de hasta 5 MB.');
       return;
     }
-    if (!ALLOWED_IMAGE_TYPES.has(imgFile.type) || imgFile.size > MAX_IMAGE_BYTES) {
+    if (!ALLOWED_IMAGE_TYPES.has(imageFile.type) || imageFile.size > MAX_IMAGE_BYTES) {
       setImgError('Solo se permiten imágenes PNG, JPEG o WebP de máximo 5 MB.');
       return;
     }
     setImgError(null);
     try {
-      await uploadImage.mutateAsync({ id: imgTarget.id, file: imgFile });
+      const saved = await uploadImage.mutateAsync({ id: imgTarget.id, file: imageFile });
+      if (!saved.imagen_url) throw new Error("El servidor no devolvio la imagen guardada.");
       setImgTarget(null);
       setImgFile(null);
       setFeedback(`Imagen de ${imgTarget.nombre} actualizada.`);
@@ -264,7 +272,10 @@ export function AdminResources() {
           </thead>
           <tbody>
             {resources.map((item) => <tr key={item.id}>
-              <td><strong>{item.nombre}</strong><span>{item.ubicacion}</span></td>
+              <td><div style={{display:'flex',alignItems:'center',gap:12}}>
+                {item.imagen_url ? <img src={item.imagen_url} alt={`Imagen de ${item.nombre}`} loading="lazy" style={{width:64,height:52,objectFit:'cover',borderRadius:8,flexShrink:0}} /> : <span style={{width:64,height:52,display:'grid',placeItems:'center',border:'1px solid rgb(var(--color-line))',borderRadius:8,fontSize:10,textAlign:'center',flexShrink:0}}>Sin imagen</span>}
+                <div><strong>{item.nombre}</strong><span>{item.ubicacion}</span></div>
+              </div></td>
               <td><strong>{item.tipo === 'espacio' ? 'Espacio' : 'Equipo'}</strong><span>{categoryMap.get(item.id_categoria) ?? item.id_categoria}</span></td>
               <td>{item.tipo === 'espacio' ? `${item.capacidad} personas` : `${item.cantidad_disponible} / ${item.cantidad_total}`}</td>
               <td><span className={`status-badge status-${item.activo && item.estado === 'disponible' ? 'aprobada' : item.estado}`}>
@@ -274,7 +285,7 @@ export function AdminResources() {
                 <div className="action-cluster">
                   <button type="button" className="button button-secondary" onClick={() => openResourceModal('edit', item)}>Editar</button>
                   <button type="button" className="button button-secondary" onClick={() => { setImgTarget(item); setImgFile(null); setImgError(null); }}>
-                    <ImageUp size={15} aria-hidden="true" />Imagen
+                    <ImageUp size={15} aria-hidden="true" />{item.imagen_url ? 'Cambiar imagen' : 'Añadir imagen'}
                   </button>
                   {item.activo && <button type="button" className="button button-danger"
                     onClick={() => { setRetireRes(item); setRetireError(null); }}>Retirar</button>}
@@ -311,15 +322,18 @@ export function AdminResources() {
       </div>}
     </>}
 
-    <FormDialog open={Boolean(resModal)} title={resModal?.mode === 'edit' ? 'Editar recurso' : 'Nuevo recurso'}
+    <FormDialog wide open={Boolean(resModal)} title={resModal?.mode === 'edit' ? 'Editar recurso' : 'Nuevo recurso'}
       submitLabel={resModal?.mode === 'edit' ? 'Guardar cambios' : 'Crear recurso'}
       busy={createResource.isPending || updateResource.isPending} error={rError}
       onSubmit={(event) => void submitResource(event)}
       onClose={() => { if (!createResource.isPending && !updateResource.isPending) setResModal(null); }}>
+      <fieldset className="resource-form-section"><legend>Datos del recurso</legend><div className="resource-section-fields">
       <div className="form-field"><label htmlFor="ar-name">Nombre</label>
         <input id="ar-name" value={rNombre} onChange={(event) => setRNombre(event.target.value)} /></div>
       <div className="form-field"><label htmlFor="ar-desc">Descripción</label>
         <textarea id="ar-desc" rows={3} value={rDesc} onChange={(event) => setRDesc(event.target.value)} /></div>
+      </div></fieldset>
+      <fieldset className="resource-form-section"><legend>Clasificación y ubicación</legend><div className="resource-section-fields">
       <div className="loan-datetime-grid">
         <div className="form-field"><label htmlFor="ar-type">Tipo</label>
           <select id="ar-type" value={rTipo} disabled={resModal?.mode === 'edit'} onChange={(event) => {
@@ -340,6 +354,8 @@ export function AdminResources() {
       </div>
       <div className="form-field"><label htmlFor="ar-loc">Ubicación</label>
         <input id="ar-loc" value={rUbicacion} onChange={(event) => setRUbicacion(event.target.value)} /></div>
+      </div></fieldset>
+      <fieldset className="resource-form-section"><legend>Disponibilidad y publicación</legend><div className="resource-section-fields">
       <div className="loan-datetime-grid">
         <div className="form-field"><label htmlFor="ar-cap">Capacidad (personas)</label>
           <input id="ar-cap" type="number" min={0} step={1} value={rCapacidad} onChange={(event) => setRCapacidad(event.target.value)} /></div>
@@ -360,16 +376,21 @@ export function AdminResources() {
             <option value="false">Retirado</option>
           </select></div>
       </div>
+      </div></fieldset>
     </FormDialog>
 
     <FormDialog open={Boolean(imgTarget)} title={imgTarget ? `Imagen de ${imgTarget.nombre}` : 'Subir imagen'}
       submitLabel="Subir imagen" busy={uploadImage.isPending} error={imgError}
       onSubmit={(event) => void submitImage(event)} onClose={() => { if (!uploadImage.isPending) setImgTarget(null); }}>
       <p className="field-hint">Formatos permitidos: PNG, JPEG o WebP de hasta 5 MB.</p>
+      <p className="field-hint">Selecciona una foto: se guardará automáticamente en {imgTarget?.nombre}. Espera la confirmación antes de cerrar.</p>
+      {uploadImage.isPending && <p className="notice notice-info" role="status">Subiendo y guardando la imagen…</p>}
+      {!imgFile && imgTarget?.imagen_url && <img src={imgTarget.imagen_url} alt="Imagen guardada actualmente" style={{maxWidth:'100%',maxHeight:200,objectFit:'contain'}} />}
+      {imgPreview && <img src={imgPreview} alt="Vista previa de la imagen elegida" style={{maxWidth:'100%',maxHeight:240,objectFit:'contain'}} />}
       <div className="form-field">
         <label htmlFor="ar-image">Archivo de imagen</label>
         <input id="ar-image" type="file" accept="image/png,image/jpeg,image/webp"
-          onChange={(event) => setImgFile(event.target.files?.[0] ?? null)} />
+          disabled={uploadImage.isPending} onChange={(event) => { const file = event.target.files?.[0]; setImgFile(file ?? null); if (file) void submitImage(null, file); }} />
       </div>
     </FormDialog>
 

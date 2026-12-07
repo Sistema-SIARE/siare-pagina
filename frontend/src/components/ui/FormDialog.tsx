@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 
 export function FormDialog({
   open, title, submitLabel = 'Guardar', submitVariant = 'primary', busy = false, error,
-  onSubmit, onClose, children,
+  onSubmit, onClose, children, wide = false,
 }: {
   open: boolean;
   title: string;
@@ -14,6 +14,7 @@ export function FormDialog({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
   children: ReactNode;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const close = useRef(onClose);
@@ -26,7 +27,7 @@ export function FormDialog({
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  return <dialog ref={ref} className="confirm-dialog form-dialog" aria-labelledby="form-dialog-title"
+  return <dialog ref={ref} className={`confirm-dialog form-dialog${wide ? ' form-dialog-wide' : ''}`} aria-labelledby="form-dialog-title"
     onCancel={(event) => { event.preventDefault(); if (!busy) close.current(); }}
     onClose={() => { if (open) close.current(); }}>
     <div className="confirm-heading">
