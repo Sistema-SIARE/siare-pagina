@@ -11,7 +11,7 @@ export function authRoutes(service: AuthService): Router {
   router.post('/register', authRateLimit(5), asyncRoute(async (req, res) => {
     res.status(201).json(await service.register(registerSchema.parse(req.body)));
   }));
-  router.post('/login', authRateLimit(10), asyncRoute(async (req, res) => {
+  router.post('/login', asyncRoute(async (req, res) => {
     const input = loginSchema.parse(req.body);
     res.json(await service.login(input.email, input.password));
   }));

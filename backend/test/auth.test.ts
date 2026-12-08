@@ -313,12 +313,16 @@ test('recuperación no enumera correos y reset requiere una sesión válida del 
   assert.equal((await request('/auth/me', 'GET', undefined, token)).status, 401);
 });
 
-test('rate limit limita intentos y JSON inválido no filtra el cuerpo enviado', async (t) => {
-  const { request } = await setup(t);
-  for (let attempt = 0; attempt < 10; attempt++) {
+test('login no bloquea usuarios por intentos compartidos y JSON inválido no filtra el cuerpo', async (t) => {
+  const { request, provider, store } = await setup(t);
+  for (let attempt = 0; attempt < 12; attempt++) {
     assert.equal((await request('/auth/login', 'POST', { email: 'nadie@institucion.edu', password: 'invalida' })).status, 401);
   }
-  assert.equal((await request('/auth/login', 'POST', { email: 'nadie@institucion.edu', password: 'invalida' })).status, 429);
+  for (const id of ['primero', 'segundo']) {
+    const user = provider.add(identity(id));
+    await store.mutate('usuarios', (rows) => { rows.push(profile(user)); });
+    assert.equal((await request('/auth/login', 'POST', { email: user.email, password: 'Prueba123!' })).status, 200);
+  }
   const invalid = await request('/auth/register', 'POST', { ...registration, email: 'no-es-correo' });
   assert.equal(invalid.status, 400);
   assert.ok(!JSON.stringify(invalid.body).includes(registration.password));
